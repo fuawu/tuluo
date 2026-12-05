@@ -9,6 +9,8 @@ __pycache__/
 # 本地配置与数据库
 .env
 *.sqlite3
+# 本地标注队列与实验产物，属于个人工作数据，不进仓库
+local/
 db.sqlite3
 
 # 生成物

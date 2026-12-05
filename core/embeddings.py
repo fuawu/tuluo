@@ -13,6 +13,9 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 import numpy as np
 
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
@@ -21,11 +24,25 @@ _model = None
 _unavailable_reason: str | None = None
 
 
+def _cache_root() -> Path:
+    base = os.environ.get("HF_HOME") or str(Path.home() / ".cache" / "huggingface")
+    return Path(base) / "hub"
+
+
+def _cached() -> bool:
+    folder = "models--" + MODEL_NAME.replace("/", "--")
+    return (_cache_root() / folder).exists()
+
+
 def available() -> bool:
     """向量模型能不能用。第一次调用会加载（或失败），之后走缓存。"""
     global _model, _unavailable_reason
     if _model is not None:
         return True
+    # 模型已经在本地时锁成离线：否则每次加载都会先去 huggingface.co 探一次更新，
+    # 国内这步会卡在 TCP 超时上（实测能把 pytest 卡到分钟级）。
+    if _cached():
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
     try:
         from sentence_transformers import SentenceTransformer
     except ImportError as exc:  # 没装依赖
