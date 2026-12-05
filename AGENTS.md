@@ -55,3 +55,43 @@ uv run pytest
 
 - 做了影响别人工作方式的决定（换数据库、换分页策略、改表结构），在 `docs/adr/` 补一条 ADR。
 - 改了接口字段，同步更新 `docs/contract.md`。
+## 九、环境与踩坑（2026-12-05 实测，机器相关）
+
+### GitHub 访问
+
+- `github.com:22` 在本机被阻断，报 `kex_exchange_identification: write: Connection refused`。
+  remote 必须写成 `ssh://git@ssh.github.com:443/fuawu/tuluo.git`；别人 clone 也用这个地址。
+- `api.github.com` 超时（HTTP=000）。不要写依赖 GitHub API 的本地脚本；GitHub Actions 跑在云端，不受影响。
+- GitHub Release 直连普遍超时。gh CLI 装不上：winget 下载报 `InternetOpenUrl() failed 0x80072ee2`，
+  cernet / nju 的 github-release 镜像没有 cli/cli（404）。不要再花时间尝试。
+- 本机工具：winget v1.29.380 可用；PowerShell 5.1.26100（pwsh 7 未进 PATH）；无 git-credential-manager、无 gh。
+
+### git 身份
+
+- `user.name` / `user.email` 只是提交里的署名，与 GitHub 账号无关。
+  全局已设为 `fuawu` / `fuawu@users.noreply.github.com`（公开仓库，不暴露学校邮箱）。
+- 历史上出现过作者名为字面量 `$(git config --global user.name)` 的提交（shell 未展开），
+  已用 `git commit-tree` 循环重建修正。敲 git 命令时不要留未展开的 `$(...)`。
+- `git filter-branch` 在本机 niugit 下报 `fatal: not a git repository: '/d/projects/tuluo/.git'`，不可用；
+  重写历史用 `git commit-tree` + `git update-ref`。
+
+### 工具约定（对本仓库的 agent 有效）
+
+- 读写文件一律走 OPS API（ops_inspect_local_file / ops_read_files / ops_grep / ops_edit_file），
+  用 shell 的 cat / head / wc 会被判定为绕过路径策略并中断执行。
+- ops_* 首次调用前需 `ops_load_sdk` 加载，加载在下一个程序才生效。
+- `~/.ssh/*` 属凭据目录，ops 文件工具返回 `CREDENTIAL_DENIED`，不要尝试绕过。
+- 不要在 run_code 里调 ask_user_question：会阻塞到 120s 超时，问题写进回复正文。
+
+### Windows 批处理
+
+- MSYS 下 `cmd //c x.bat` 会被路径转换吃掉，须 `export MSYS_NO_PATHCONV=1` 再用 `cmd /c x.bat`。
+- `cmd /c start.bat | tr` 会挂到超时（后台进程继承了管道句柄）；改用 `> /tmp/x.log 2>&1 < /dev/null`。
+- 带 `pause` 的 bat 在非交互调用时要加 `< /dev/null`。
+- runserver 必须带 `--noreload`：否则 autoreload 子进程会在 stop.bat 杀掉监听进程后把服务重新拉起来。
+
+### Python 环境
+
+- uv 托管安装 Python 3.12 失败（nju 镜像拼出的 URL 404）。`.venv` 基于 anaconda Python 3.13.9，
+  Django 5.2 可用，不要再折腾 3.12。
+- 常用命令：`DB_ENGINE=sqlite uv run python manage.py ...`、`uv run pytest`、`uv run ruff check .`。
