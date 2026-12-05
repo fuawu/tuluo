@@ -1,0 +1,23 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}图洛 · AI 事件雷达{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'core/app.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">图洛</a>
+    <span class="tagline">AI 事件雷达 · 只记里程碑</span>
+    <nav><a href="/admin/">后台</a></nav>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>每条事件都标了来源，点击跳转原文。所有时间以 UTC 存储，展示时转本地。</footer>
+</body>
+</html>

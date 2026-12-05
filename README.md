@@ -1,0 +1,94 @@
+# 图洛（Tuluo）
+
+AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
+
+当前阶段：骨架 + 采集竖线。能建表、能从 Hacker News 和量子位抓数据入库（幂等去重）、能渲染首页，配一条 CI。事件聚类和打分还没写，这是故意的——先把地基验证通过。
+
+## 快速开始
+
+前置：Python 3.12+、uv、Docker Desktop。
+
+```bash
+cp .env.example .env          # Windows 用 copy .env.example .env
+docker compose up -d db       # 起 MySQL 8.4，第一次会拉镜像
+uv sync                       # 建 .venv 并装依赖
+uv run python manage.py migrate
+uv run python manage.py createsuperuser
+uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑
+uv run python manage.py runserver
+```
+
+然后打开 http://127.0.0.1:8000/ 看首页，http://127.0.0.1:8000/admin/ 看后台。
+
+抓取是幂等的：同一篇文章抓十次，库里也只有一行（去重键是 url 的 sha256，不是 url 本身）。加一个新来源只需要在 ingest/sources/ 下新建一个模块，实现 fetch()，再去 sources/__init__.py 的 ADAPTERS 里登记一行。
+
+不想启 Docker 时可以先跑测试（自动走 SQLite，仅够冒烟）：
+
+```bash
+DB_ENGINE=sqlite uv run pytest
+```
+
+## 目录结构
+
+```
+tuluo/
+  config/            Django 配置（settings / urls / wsgi / asgi）
+  core/              业务应用
+    ids.py           雪花 ID 生成器
+    models.py        User / Category / Source / Event / Article / UserInterest
+    admin.py         后台注册（人工标注就用这里）
+    views.py         首页
+    templates/       页面模板
+    static/          本地 CSS，不走 CDN
+  ingest/            采集竖线
+    sources/         数据源适配器，一个来源一个文件
+    pipeline.py      去重入库，幂等
+  tests/             冒烟测试 + 采集幂等测试
+  docs/
+    adr/             架构决策记录，改主意前先读
+    contract.md      接口契约，三个人对齐格式就靠它
+  docker-compose.yml 只起数据库
+  .github/workflows/ CI
+```
+
+## 三个人怎么分工
+
+**待定**——框架搭完之后再按实际需要划分（2026-12-05 决定）。下面是三条候选竖线，划分时参考。
+
+按功能竖切，不按前后端横切。第 1–8 周每人负责一条能独立演示的竖线：
+
+| 人 | 竖线 | 主要产出 |
+|---|---|---|
+| A | 采集与存储 | 抓取任务、Article 入库、去重、来源管理 |
+| B | 事件与重要度 | 聚类成 Event、salience 公式、里程碑规则、标注后台 |
+| C | 展示与推送 | 首页列表、详情页、用户兴趣、个性化排序 |
+
+分布式实验（第 9–10 周）三个人一起做，谁的主线最闲谁当临时 owner。
+
+## 协作约定
+
+- 主干是 main，任何人不能直接推；一律开分支 + Pull Request。
+- 一天至少一个小 PR，不攒三天大改。
+- 提交信息用一句话说清「改了什么事」，不要求英文也不是表情符号比赛。
+- 开 PR 后 CI 变绿才允许合并；红着不合并，也不许把 CI 改成永远绿。
+- 任何接口字段变动，先改 docs/contract.md 再改代码。
+
+## 文档索引
+
+- docs/adr/0001-stack.md —— 为什么是这个技术栈，放弃了什么
+- docs/adr/0002-sharding-readiness.md —— 为第 9 周分片准备的 8 条规则，红黄绿分级
+- docs/contract.md —— 接口契约
+- AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
+
+## 关于用 AI 写代码
+
+三个人都主要靠 AI 写代码，这是现实。所以仓库根目录放了 AGENTS.md：把「不许用自增主键」「外键不许建约束」这类容易翻车的约定写死在里面，AI 生成代码时会读到。
+
+但它只在部分工具里自动生效。真正靠谱的做法是 CI 兜底——规则能写成测试的，就写成测试。
+
+## 明确不做的事
+
+- 不做 React 前后端分离，页面走服务端渲染。
+- 不做公开注册站点（大陆服务器挂域名需 ICP 备案，信息资讯类个人办不下来）。
+- 不转载全文，只存标题 + 摘要 + 原文链接。
+- 不做实时推送（WebSocket），本轮只做刷新可见。

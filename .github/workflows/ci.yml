@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: tuluo
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DJANGO_SECRET_KEY: ci-only-key
+      DB_ENGINE: mysql
+      DB_NAME: tuluo
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装 uv
+        run: pip install uv
+
+      - name: 安装依赖
+        run: uv sync --frozen
+
+      - name: 检查迁移是否漏提交
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: 建表
+        run: uv run python manage.py migrate
+
+      - name: 跑测试
+        run: uv run pytest
+
+      - name: 代码风格
+        run: uv run ruff check .

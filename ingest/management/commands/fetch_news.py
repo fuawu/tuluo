@@ -1,0 +1,26 @@
+from django.core.management.base import BaseCommand
+
+from ingest.pipeline import ingest
+from ingest.sources import ADAPTERS
+
+
+class Command(BaseCommand):
+    help = "从数据源抓取条目并入库（幂等，可以反复跑）"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--source", default="all", help="来源 slug，或 all")
+        parser.add_argument("--limit", type=int, default=30, help="每个来源最多取多少条")
+
+    def handle(self, *args, **options):
+        slugs = list(ADAPTERS) if options["source"] == "all" else [options["source"]]
+
+        for slug in slugs:
+            if slug not in ADAPTERS:
+                self.stderr.write(f"未知来源：{slug}")
+                continue
+            try:
+                created, existing = ingest(slug, limit=options["limit"])
+            except Exception as exc:  # 一个源挂了不该拖垮整批
+                self.stderr.write(f"[{slug}] 抓取失败：{exc}")
+                continue
+            self.stdout.write(f"[{slug}] 新增 {created} 条，已存在 {existing} 条")

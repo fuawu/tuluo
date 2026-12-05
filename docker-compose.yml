@@ -1,0 +1,22 @@
+# 只起数据库。应用本身直接在本机跑（python manage.py runserver），
+# 这样改代码不用重建镜像，调试也简单。
+services:
+  db:
+    image: mysql:8.4
+    container_name: tuluo-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: tuluo
+      MYSQL_USER: tuluo
+      MYSQL_PASSWORD: tuluo
+    ports:
+      - "3306:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  mysql-data:

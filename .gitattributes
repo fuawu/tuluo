@@ -1,0 +1,7 @@
+# 换行统一：仓库里一律 LF，Windows 检出时由 git 自己转换。
+# 不做这一步，三个人里只要有一个用 Mac 或开着 autocrlf，每条 diff 都会显示成整文件重写。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.sqlite3 binary

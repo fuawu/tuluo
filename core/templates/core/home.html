@@ -1,0 +1,26 @@
+{% extends "core/base.html" %}
+
+{% block title %}图洛 · 最近的事件{% endblock %}
+
+{% block content %}
+<h1>最近的事件</h1>
+
+{% if events %}
+<ul class="event-list">
+  {% for e in events %}
+  <li class="event">
+    <div class="event-meta">
+      <span class="cat">{{ e.category.name }}</span>
+      {% if e.is_milestone %}<span class="mile">里程碑</span>{% endif %}
+      <span>重要度 {{ e.salience|floatformat:2 }}</span>
+      <time>{{ e.first_seen_at|date:"Y-m-d H:i" }}</time>
+    </div>
+    <h2>{{ e.title }}</h2>
+    {% if e.summary %}<p>{{ e.summary }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">还没有数据。先到 /admin/ 建一个主题和一个数据源，然后运行抓取命令。</p>
+{% endif %}
+{% endblock %}

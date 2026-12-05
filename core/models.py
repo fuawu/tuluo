@@ -1,0 +1,191 @@
+"""数据模型。
+
+这里能直接看到分片预埋的三条规则：
+1. 所有主键都是雪花 ID（next_id），不是 AUTO_INCREMENT。
+2. 所有外键都写了 db_constraint=False，数据库层面不存在 FOREIGN KEY。
+3. 时间字段一律存 UTC（settings.USE_TZ = True）。
+
+为什么这么做，见 docs/adr/0002-sharding-readiness.md。
+"""
+
+import hashlib
+
+from django.conf import settings
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+from .ids import next_id
+
+
+class SnowflakeModel(models.Model):
+    """把雪花主键做成抽象基类，免得每张表抄一遍。"""
+
+    id = models.BigIntegerField(primary_key=True, default=next_id, editable=False)
+
+    class Meta:
+        abstract = True
+
+
+class User(AbstractUser):
+    """自定义用户表。
+
+    必须在第一天就换掉 AUTH_USER_MODEL：Django 一旦建过表，
+    再想换用户表几乎等于重建整个库。
+    """
+
+    id = models.BigIntegerField(primary_key=True, default=next_id, editable=False)
+
+    class Meta:
+        db_table = "users"
+        verbose_name = "用户"
+        verbose_name_plural = "用户"
+
+
+class Category(SnowflakeModel):
+    """主题（ai / chip / policy ...）。分片时配成广播表，每个分片存一份。"""
+
+    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "categories"
+        verbose_name = "主题"
+        verbose_name_plural = "主题"
+
+    def __str__(self):
+        return self.name
+
+
+class Source(SnowflakeModel):
+    """数据源。分片时同样配成广播表。"""
+
+    KIND_OFFICIAL = "official"
+    KIND_MEDIA = "media"
+    KIND_AGGREGATOR = "aggregator"
+    KIND_CHOICES = [
+        (KIND_OFFICIAL, "一手官方"),
+        (KIND_MEDIA, "一线媒体"),
+        (KIND_AGGREGATOR, "聚合/个人"),
+    ]
+
+    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=128)
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=KIND_MEDIA)
+    homepage = models.URLField(max_length=512, blank=True)
+    feed_url = models.URLField(max_length=512, blank=True)
+    weight = models.FloatField(
+        default=0.7, help_text="salience 公式里的 w(source)：官方 1.0 / 媒体 0.7 / 聚合 0.3"
+    )
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "sources"
+        verbose_name = "数据源"
+        verbose_name_plural = "数据源"
+
+    def __str__(self):
+        return self.name
+
+
+class Event(SnowflakeModel):
+    """事件：时间线上的一个节点。
+
+    分片表，分片键是 id（雪花 ID 哈希）。
+    用 id 而不是时间做分片键的理由：发布时间会被修正，
+    按时间分片意味着数据要在分片之间搬家；而 id 永远不变。
+    """
+
+    title = models.CharField(max_length=512)
+    summary = models.TextField(blank=True)
+    category = models.ForeignKey(
+        Category, on_delete=models.PROTECT, db_constraint=False, related_name="events"
+    )
+    first_seen_at = models.DateTimeField(db_index=True)
+    salience = models.FloatField(default=0.0, db_index=True)
+    is_milestone = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "events"
+        ordering = ["-first_seen_at"]
+        indexes = [
+            # 时间线查询：按时间倒序取一页。必须配合游标分页使用。
+            models.Index(fields=["-first_seen_at"], name="idx_events_time"),
+        ]
+        verbose_name = "事件"
+        verbose_name_plural = "事件"
+
+    def __str__(self):
+        return self.title[:60]
+
+
+class Article(SnowflakeModel):
+    """原始条目：只追加，不改不删。
+
+    它是所有派生结果（事件聚类、重要度、里程碑标记）的唯一事实来源。
+    任何筛选都不许删除 Article，只能改 Event 或加标记——
+    这样算法改进了可以全量重算。
+    """
+
+    event = models.ForeignKey(
+        Event,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        db_constraint=False,
+        related_name="articles",
+    )
+    source = models.ForeignKey(
+        Source, on_delete=models.PROTECT, db_constraint=False, related_name="articles"
+    )
+    # 唯一索引不建在 url 本身上：MySQL 索引键上限 3072 字节，
+    # utf8mb4 下超过 768 字符的列建唯一索引会直接失败。
+    url = models.URLField(max_length=2048)
+    url_hash = models.CharField(max_length=64, unique=True, editable=False)
+    title = models.CharField(max_length=512)
+    excerpt = models.TextField(blank=True)
+    published_at = models.DateTimeField(db_index=True)
+    fetched_at = models.DateTimeField(auto_now_add=True)
+    lang = models.CharField(max_length=8, default="zh")
+
+    class Meta:
+        db_table = "articles"
+        ordering = ["-published_at"]
+        verbose_name = "原始条目"
+        verbose_name_plural = "原始条目"
+
+    def save(self, *args, **kwargs):
+        if not self.url_hash:
+            self.url_hash = hashlib.sha256(self.url.encode("utf-8")).hexdigest()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.title[:60]
+
+
+class UserInterest(SnowflakeModel):
+    """用户兴趣权重。分片表，分片键是 user_id。"""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_constraint=False,
+        related_name="interests",
+    )
+    category = models.ForeignKey(
+        Category, on_delete=models.CASCADE, db_constraint=False, related_name="interests"
+    )
+    score = models.FloatField(default=1.0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "user_interests"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "category"], name="uniq_user_category"),
+        ]
+        verbose_name = "用户兴趣"
+        verbose_name_plural = "用户兴趣"
+
+    def __str__(self):
+        return f"{self.user} -> {self.category}"
