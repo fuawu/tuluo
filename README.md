@@ -28,6 +28,13 @@ uv run python manage.py runserver
 DB_ENGINE=sqlite uv run pytest
 ```
 
+## 开关：双击 start.bat / stop.bat
+
+- start.bat —— 启动本地服务并自动打开 http://127.0.0.1:8000/ ；已经开着就只打开页面。
+- stop.bat —— 关掉服务，之后这个地址变回「无法访问」。
+
+服务只在 start 和 stop 之间活着。它是**你电脑上的一个进程**，不是部署在互联网上的网站，所以别人打不开、你关机它也停。
+
 ## 目录结构
 
 ```
