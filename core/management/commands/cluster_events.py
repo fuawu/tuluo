@@ -35,6 +35,12 @@ class Command(BaseCommand):
             help="相似度阈值 0~1；不填则按方法取默认（Jaccard 0.45 / embedding 0.72）",
         )
         parser.add_argument(
+            "--linkage",
+            choices=list(clustering.LINKAGES),
+            default=clustering.DEFAULT_LINKAGE,
+            help="和事件比相似度时比质心还是最近的成员（默认 %(default)s）",
+        )
+        parser.add_argument(
             "--rebuild",
             action="store_true",
             help="清空所有聚类结果后全量重算。Event 是派生数据，重建不会丢文章。",
@@ -42,17 +48,23 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         method = clustering.resolve_method(options["method"])
+        merged = 0
         if options["rebuild"]:
-            created, attached = clustering.rebuild(
-                threshold=options["threshold"], method=method
+            created, attached, merged = clustering.rebuild(
+                threshold=options["threshold"],
+                method=method,
+                linkage=options["linkage"],
             )
         else:
             created, attached = clustering.cluster_articles(
                 window_hours=options["window"],
                 threshold=options["threshold"],
                 method=method,
+                linkage=options["linkage"],
             )
         total = created + attached
         self.stdout.write(
             f"[event:{method}] 处理 {total} 篇，新建 {created} 个事件，归并 {attached} 篇"
         )
+        if merged:
+            self.stdout.write(f"  二次合并：{merged} 个事件合进了别的簇")

@@ -46,12 +46,18 @@ def cosine(right: Article, left: Article) -> float:
 
 def confusion(rows: list[dict], key: str, threshold: float) -> dict:
     """rows 里每行要有 key 列的分数和 label 列（"1" / "0"，空表示未标注）。"""
-    tp = fp = fn = tn = 0
+    pairs = []
     for row in rows:
         if str(row.get("label", "")).strip() == "":
             continue
-        actual = str(row["label"]).strip() == "1"
-        predicted = float(row[key]) >= threshold
+        pairs.append((float(row[key]) >= threshold, str(row["label"]).strip() == "1"))
+    return confusion_from_pairs(pairs)
+
+
+def confusion_from_pairs(pairs: list[tuple[bool, bool]]) -> dict:
+    """pairs 是 (预测同一件事, 实际同一件事)，和阈值扫描共用同一套指标计算。"""
+    tp = fp = fn = tn = 0
+    for predicted, actual in pairs:
         if predicted and actual:
             tp += 1
         elif predicted and not actual:
@@ -99,6 +105,12 @@ class Command(BaseCommand):
             default="",
             help="单独存放的标注结果 CSV（pair,label）；队列文件可以保持空白、随时重抽",
         )
+        parser.add_argument(
+            "--linkage",
+            choices=list(clustering.LINKAGES),
+            default=clustering.DEFAULT_LINKAGE,
+            help="和事件比相似度时比质心还是最近的成员",
+        )
         parser.add_argument("--restore", default="auto", help="诊断后恢复哪种聚类")
 
     def handle(self, *args, **options):
@@ -114,13 +126,16 @@ class Command(BaseCommand):
 
     def _diagnostics(self, options):
         method = clustering.resolve_method(options["method"])
-        created, attached = clustering.rebuild(
-            threshold=options["threshold"], method=method
+        linkage = options["linkage"]
+        created, attached, merged = clustering.rebuild(
+            threshold=options["threshold"], method=method, linkage=linkage
         )
         total = created + attached
         self.stdout.write(
-            f"[{method}] 事件 {created} 个，归并 {attached} 篇（合并率 "
-            f"{attached / total:.2%}）" if total else f"[{method}] 空库"
+            f"[{method}/{linkage}] 事件 {created - merged} 个，归并 {attached} 篇（合并率 "
+            f"{attached / total:.2%}，二次合并 {merged} 个事件）"
+            if total
+            else f"[{method}] 空库"
         )
 
         events = list(
@@ -159,8 +174,12 @@ class Command(BaseCommand):
         if restore != "none":
             target = clustering.resolve_method(restore)
             if target != method:
-                recreated, reattached = clustering.rebuild(method=target)
-                self.stdout.write(f"[restore:{target}] 事件 {recreated} 个，归并 {reattached} 篇")
+                recreated, reattached, remerged = clustering.rebuild(
+                    method=target, linkage=linkage
+                )
+                self.stdout.write(
+                    f"[restore:{target}] 事件 {recreated - remerged} 个，归并 {reattached} 篇"
+                )
 
     def _is_cross_language(self, event) -> bool:
         flags = {has_cjk(article.title) for article in event.articles.all()}
@@ -350,6 +369,29 @@ class Command(BaseCommand):
                     f"F1={result['f1']:.2f}"
                 )
             self.stdout.write(f"  {name}  " + " | ".join(cells))
+
+        # 端到端：不看两两余弦，直接看库里这两篇现在是不是同一个事件
+        ids = {int(row["a_id"]) for row in rows} | {int(row["b_id"]) for row in rows}
+        by_id = dict(Article.objects.filter(pk__in=ids).values_list("pk", "event_id"))
+        if len(by_id) == len(ids):
+            pairs = []
+            for row in rows:
+                left_event = by_id[int(row["a_id"])]
+                right_event = by_id[int(row["b_id"])]
+                pairs.append(
+                    (
+                        left_event is not None and left_event == right_event,
+                        str(row["label"]).strip() == "1",
+                    )
+                )
+            result = confusion_from_pairs(pairs)
+            self.stdout.write("")
+            self.stdout.write(
+                f"[聚类结果（当前库）] P={result['precision']:.2f} "
+                f"R={result['recall']:.2f} F1={result['f1']:.2f} "
+                f"acc={result['accuracy']:.2f}  "
+                f"(TP={result['tp']} FP={result['fp']} FN={result['fn']} TN={result['tn']})"
+            )
 
         same = [float(row["cosine"]) for row in rows if row.get("cosine") and row["label"] == "1"]
         diff = [float(row["cosine"]) for row in rows if row.get("cosine") and row["label"] == "0"]

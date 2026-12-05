@@ -37,6 +37,10 @@ DEFAULT_THRESHOLD = 0.45
 DEFAULT_EMBEDDING_THRESHOLD = 0.85
 DEFAULT_CATEGORY_SLUG = "ai"
 DEFAULT_METHOD = "auto"
+# 新文章和事件比相似度时，用事件质心（centroid）还是最近的成员（member）。
+# 质心会把"和某个成员 0.86、和质心 0.80"的文章挡在阈值外，见 ADR 0004。
+DEFAULT_LINKAGE = "centroid"
+LINKAGES = ("centroid", "member")
 
 
 def default_category() -> Category:
@@ -95,6 +99,7 @@ def _match_event(
     threshold: float,
     method: str,
     vectors: dict[int, np.ndarray],
+    linkage: str = DEFAULT_LINKAGE,
 ) -> Event | None:
     """在时间窗内找与这篇文章最像的事件。"""
     lower = article.published_at - timedelta(hours=window_hours)
@@ -109,10 +114,16 @@ def _match_event(
     if method == "embedding":
         article_vector = vectors[article.pk]
         for event in candidates:
-            event_vector = _event_vector(event, vectors)
-            if event_vector is None:
+            members = [
+                vectors[item.pk] for item in event.articles.all() if item.pk in vectors
+            ]
+            if not members:
                 continue
-            score = _cosine(article_vector, event_vector)
+            if linkage == "member":
+                # 取最近的成员，而不是成员均值：均值被稀释后会让"同一件事"掉到阈值下。
+                score = max(_cosine(article_vector, member) for member in members)
+            else:
+                score = _cosine(article_vector, np.mean(members, axis=0))
             if score >= best_score:
                 best, best_score = event, score
         return best
@@ -155,9 +166,12 @@ def cluster_articles(
     window_hours: int = DEFAULT_WINDOW_HOURS,
     threshold: float | None = None,
     method: str = DEFAULT_METHOD,
+    linkage: str = DEFAULT_LINKAGE,
 ) -> tuple[int, int]:
     """把还没有归属事件的文章聚起来，返回 (新建事件数, 归并到已有事件数)。"""
     method = resolve_method(method)
+    if linkage not in LINKAGES:
+        raise ValueError(f"未知链接方式 {linkage}，可选 {' / '.join(LINKAGES)}")
     if threshold is None:
         threshold = (
             DEFAULT_EMBEDDING_THRESHOLD if method == "embedding" else DEFAULT_THRESHOLD
@@ -177,7 +191,9 @@ def cluster_articles(
         _ensure_vectors(pending, vectors)
 
     for article in pending:
-        event = _match_event(article, window_hours, threshold, method, vectors)
+        event = _match_event(
+            article, window_hours, threshold, method, vectors, linkage
+        )
         if event is None:
             event = Event.objects.create(
                 title=article.title,
@@ -200,10 +216,105 @@ def cluster_articles(
     return created, attached
 
 
+def merge_similar_events(
+    threshold: float | None = None,
+    window_hours: int = DEFAULT_WINDOW_HOURS,
+) -> int:
+    """第二遍：把"两个事件各有一篇很像的文章"的簇并起来。
+
+    逐篇分配只能回答"这篇新文章像不像已有事件"，回答不了"两个已有事件像不像"：
+    同一件事的两篇报道分别进了 A 和 B，A、B 的质心各自漂移，从此再也没有相机会。
+    这里用一次矩阵乘法算全库文章两两余弦，跨事件的相似对用并查集连起来，
+    每组连通分量合成一个事件。跑在 rebuild 里，增量抓取不跑（每次几秒）。
+
+    只对 embedding 有意义：字面方法本来就是在比成员，没有质心这层间接。
+    """
+    threshold = DEFAULT_EMBEDDING_THRESHOLD if threshold is None else threshold
+    articles = [
+        article
+        for article in Article.objects.exclude(event=None).only(
+            "id", "event_id", "published_at", "embedding"
+        )
+        if article.embedding
+    ]
+    if len(articles) < 2:
+        return 0
+
+    matrix = np.vstack([embeddings.from_bytes(article.embedding) for article in articles])
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    matrix = matrix / np.maximum(norms, 1e-9)
+    times = np.array([article.published_at.timestamp() for article in articles])
+    sims = matrix @ matrix.T
+
+    parent: dict[int, int] = {}
+
+    def find(pk: int) -> int:
+        while parent.get(pk, pk) != pk:
+            parent[pk] = parent.get(parent[pk], parent[pk])
+            pk = parent[pk]
+        return pk
+
+    def union(left: int, right: int) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left != root_right:
+            parent[root_right] = root_left
+
+    rows, cols = np.triu_indices(len(articles), k=1)
+    hits = sims[rows, cols] >= threshold
+    pairs = 0
+    for i, j in zip(rows[hits], cols[hits], strict=True):
+        if abs(times[i] - times[j]) > window_hours * 3600:
+            continue
+        left_event = articles[int(i)].event_id
+        right_event = articles[int(j)].event_id
+        if left_event == right_event:
+            continue
+        union(left_event, right_event)
+        pairs += 1
+    if pairs == 0:
+        return 0
+
+    groups: dict[int, list[Event]] = {}
+    for event in Event.objects.filter(pk__in=list(parent) + list(parent.values())):
+        groups.setdefault(find(event.pk), []).append(event)
+
+    merged = 0
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        canonical = min(members, key=lambda event: event.first_seen_at)
+        first_seen = canonical.first_seen_at
+        for event in members:
+            if event.pk == canonical.pk:
+                continue
+            Article.objects.filter(event=event).update(event=canonical)
+            if event.first_seen_at < first_seen:
+                first_seen = event.first_seen_at
+            event.delete()
+            merged += 1
+        if first_seen != canonical.first_seen_at:
+            canonical.first_seen_at = first_seen
+            canonical.save(update_fields=["first_seen_at"])
+        refresh_salience(canonical)
+    return merged
+
+
 def rebuild(
-    threshold: float | None = None, method: str = DEFAULT_METHOD
-) -> tuple[int, int]:
-    """清空全部聚类结果后重算。只用于本地开发：Event 是派生数据，Article 才是事实。"""
+    threshold: float | None = None,
+    method: str = DEFAULT_METHOD,
+    linkage: str = DEFAULT_LINKAGE,
+) -> tuple[int, int, int]:
+    """清空全部聚类结果后重算，返回 (新建事件数, 归并篇数, 二次合并掉的事件数)。
+
+    只用于本地开发：Event 是派生数据，Article 才是事实。
+    """
+    method = resolve_method(method)
     Article.objects.update(event=None)
     Event.objects.all().delete()
-    return cluster_articles(threshold=threshold, method=method)
+    created, attached = cluster_articles(
+        threshold=threshold, method=method, linkage=linkage
+    )
+    merged = 0
+    if method == "embedding":
+        merged = merge_similar_events(threshold=threshold)
+    return created, attached, merged
