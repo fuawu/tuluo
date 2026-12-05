@@ -14,6 +14,15 @@
     </div>
     <h1>{{ event.title }}</h1>
     {% if event.summary %}<p class="summary">{{ event.summary }}</p>{% endif %}
+    {% if user.is_authenticated %}
+      <form class="bookmark-form" method="post" action="{% url 'core:toggle_bookmark' event.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="{% if bookmarked %}secondary{% else %}primary{% endif %}" type="submit">
+          {% if bookmarked %}取消收藏{% else %}收藏{% endif %}
+        </button>
+      </form>
+    {% endif %}
   </article>
 
   <h2 class="section-title">相关报道</h2>

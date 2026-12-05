@@ -12,9 +12,13 @@
     <a class="brand" href="/">图洛</a>
     <span class="tagline">AI 事件雷达 · 只记里程碑</span>
     <nav>
+      <form class="search-form" method="get" action="{% url 'core:search' %}">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="搜索事件" aria-label="搜索事件">
+      </form>
       <a href="{% url 'core:timeline' %}">时间线</a>
       {% if user.is_authenticated %}
         <a href="{% url 'core:interests' %}">兴趣</a>
+        <a href="{% url 'core:bookmarks' %}">收藏</a>
         <form class="inline-form" method="post" action="{% url 'core:logout' %}">
           {% csrf_token %}
           <button class="link-button" type="submit">退出（{{ user.username }}）</button>

@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}
+
+{% block title %}我的收藏 · 图洛{% endblock %}
+
+{% block content %}
+<h1>我的收藏</h1>
+<p class="lead">只有你自己能看到。按收藏时间倒序，最多显示最近 50 条。</p>
+
+{% if events %}
+  <ul class="event-list">
+    {% for e in events %}{% include "core/_event.html" %}{% endfor %}
+  </ul>
+{% else %}
+  <p class="empty">还没有收藏。打开任意事件，点“收藏”就会出现在这里。</p>
+{% endif %}
+{% endblock %}

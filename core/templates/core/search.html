@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+
+{% block title %}搜索 · 图洛{% endblock %}
+
+{% block content %}
+<h1>搜索事件</h1>
+
+<form class="search-page" method="get" action="{% url 'core:search' %}">
+  <input type="search" name="q" value="{{ query }}" placeholder="输入关键词，比如 大模型、芯片、OpenAI">
+  <button class="primary" type="submit">搜索</button>
+</form>
+
+{% if query %}
+  <p class="lead">“{{ query }}” 共 {{ total }} 条{% if total > shown %}，只显示最近 {{ shown }} 条{% endif %}。目前只搜事件标题和摘要，不搜文章正文。</p>
+  {% if results %}
+    <ul class="event-list">
+      {% for e in results %}{% include "core/_event.html" %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">没有找到。搜索引擎不是万能的——换个更短的关键词试试。</p>
+  {% endif %}
+{% else %}
+  <p class="empty">输入关键词开始搜索。中文按子串匹配，英文不区分大小写。</p>
+{% endif %}
+{% endblock %}

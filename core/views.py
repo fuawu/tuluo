@@ -1,18 +1,23 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, F
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from . import recommend
 from .forms import SignupForm
-from .models import Event, EventView, MilestoneState, Topic, UserInterest
+from .models import Bookmark, Event, EventView, MilestoneState, Topic, UserInterest
 
 # 首页一次取多少条。刻意不用 Paginator：OFFSET 分页在分片下会退化成
 # "每个分片各取 N 条再归并"，翻到越深越慢。要翻页时改成游标分页
 # （WHERE first_seen_at < 上一页最后一条）。
 HOME_LIMIT = 20
+
+# 搜索和收藏列表一次最多返回多少条。没有游标分页，超出的部分靠用户加更具体的关键词。
+LIST_LIMIT = 50
 
 
 def _with_counts(queryset):
@@ -41,11 +46,33 @@ def home(request):
 
 
 def timeline(request):
-    """时间线：只列已确认的里程碑，按时间正序——这是一条可以回溯的线。"""
+    """时间线：只列已确认的里程碑，按时间正序——这是一条可以回溯的线。
+
+    支持 ?topic=slug 只看某个主题。主题过滤放在数据库里做，不把全部里程碑
+    取回来之后再在 Python 里筛。
+    """
     milestones = _with_counts(
         Event.objects.filter(milestone_state=MilestoneState.CONFIRMED)
-    ).order_by("first_seen_at")
-    return render(request, "core/timeline.html", {"milestones": milestones})
+    ).prefetch_related("topics")
+    topics = (
+        Topic.objects.filter(events__milestone_state=MilestoneState.CONFIRMED)
+        .distinct()
+        .order_by("name")
+    )
+    slug = request.GET.get("topic", "").strip()
+    current_topic = None
+    if slug:
+        current_topic = get_object_or_404(Topic, slug=slug)
+        milestones = milestones.filter(topics=current_topic)
+    return render(
+        request,
+        "core/timeline.html",
+        {
+            "milestones": milestones.order_by("first_seen_at"),
+            "topics": topics,
+            "current_topic": current_topic,
+        },
+    )
 
 
 def event_detail(request, event_id):
@@ -59,18 +86,85 @@ def event_detail(request, event_id):
     articles = list(event.articles.select_related("source").order_by("-published_at"))
     source_count = len({article.source_id for article in articles})
 
+    bookmarked = False
     if request.user.is_authenticated:
         view, created = EventView.objects.get_or_create(user=request.user, event=event)
         if not created:
             EventView.objects.filter(pk=view.pk).update(
                 view_count=F("view_count") + 1, last_seen_at=timezone.now()
             )
+        bookmarked = Bookmark.objects.filter(user=request.user, event=event).exists()
 
     return render(
         request,
         "core/event_detail.html",
-        {"event": event, "articles": articles, "source_count": source_count},
+        {
+            "event": event,
+            "articles": articles,
+            "source_count": source_count,
+            "bookmarked": bookmarked,
+        },
     )
+
+
+def search(request):
+    """按标题和摘要搜事件。只搜标题/摘要，不搜文章正文。
+
+    中文用 icontains 子串匹配；英文在 MySQL 的 utf8mb4_unicode_ci 下大小写
+    不敏感。量大了再换全文索引，这一版不 pretend 它是搜索引擎。
+    """
+    query = request.GET.get("q", "").strip()[:100]
+    results = []
+    total = 0
+    if query:
+        matches = (
+            _with_counts(
+                Event.objects.filter(
+                    Q(title__icontains=query) | Q(summary__icontains=query)
+                )
+            )
+            .prefetch_related("topics")
+            .order_by("-first_seen_at")
+        )
+        total = matches.count()
+        results = list(matches[:LIST_LIMIT])
+    return render(
+        request,
+        "core/search.html",
+        {"query": query, "results": results, "total": total, "shown": len(results)},
+    )
+
+
+@login_required
+def bookmarks(request):
+    """我的收藏。只查当前用户，分片键就是 user_id。"""
+    events = (
+        _with_counts(Event.objects.filter(bookmarks__user=request.user))
+        .prefetch_related("topics")
+        .order_by("-bookmarks__created_at")[:LIST_LIMIT]
+    )
+    return render(request, "core/bookmarks.html", {"events": events})
+
+
+@login_required
+@require_POST
+def toggle_bookmark(request, event_id):
+    """收藏 / 取消收藏。只接受 POST，避免爬虫或预取把收藏点乱。"""
+    event = get_object_or_404(Event, pk=event_id)
+    bookmark, created = Bookmark.objects.get_or_create(user=request.user, event=event)
+    if created:
+        messages.success(request, "已收藏。")
+    else:
+        bookmark.delete()
+        messages.success(request, "已取消收藏。")
+
+    # 只允许跳回本站页面，防止 ?next=https://evil.example 被拿来做开放重定向。
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
+    return redirect("core:event_detail", event_id=event.pk)
 
 
 def signup(request):

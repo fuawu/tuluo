@@ -2,7 +2,7 @@
 
 AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和主题标签目前都是规则，不是模型。
+当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和主题标签目前都是规则，不是模型。
 
 ## 快速开始
 
@@ -23,7 +23,7 @@ uv run python manage.py backfill --days 30 --source hackernews   # 回放历史�
 uv run python manage.py runserver
 ```
 
-然后打开 http://127.0.0.1:8000/ 看首页，点右上角「注册」建一个账号，会先被带到兴趣选择页；选完之后首页就是个性化四栏。http://127.0.0.1:8000/timeline/ 看里程碑时间线，http://127.0.0.1:8000/admin/ 看后台。
+然后打开 http://127.0.0.1:8000/ 看首页，点右上角「注册」建一个账号，会先被带到兴趣选择页；选完之后首页就是个性化四栏。右上角有搜索框，登录后点进事件详情可以收藏，右上角「收藏」看自己的列表。http://127.0.0.1:8000/timeline/ 看里程碑时间线（顶部可按主题筛），http://127.0.0.1:8000/admin/ 看后台。
 
 抓取是幂等的：同一篇文章抓十次，库里也只有一行（去重键是 url 的 sha256，不是 url 本身）。加一个新来源只需要在 ingest/sources/ 下新建一个模块，实现 fetch()，再去 sources/__init__.py 的 ADAPTERS 里登记一行。
 
@@ -158,6 +158,16 @@ uv run python manage.py classify_topics
 
 已知取舍：`bubble` 是纯随机，可能连续两天抽到同一条；推断只看最近 50 次浏览，长期兴趣会被短期点击盖住；推荐栏没有做同主题内的多样性约束。
 
+## 搜索、收藏与时间线筛选
+
+三个轻量功能，都不引入新依赖：
+
+- **搜索** `/search/?q=...`：只搜事件标题和摘要，不搜文章正文。中文按子串匹配，英文在 MySQL 的 `utf8mb4_unicode_ci` 下不区分大小写。一次最多返回 50 条，超了**不会自动翻页**，请换更具体的关键词。没有上全文索引：当前数据量 `icontains` 够用，等真慢了再换 MySQL FULLTEXT 或 Elasticsearch，那是第 9 周以后的事。
+- **收藏**：登录后事件详情页有「收藏 / 取消收藏」按钮，`/me/bookmarks/` 看自己的列表。`Bookmark(user, event)` 有唯一约束，`created_at` 记录收藏时间。它和 `EventView` 分开：浏览是隐式信号（用来推断兴趣），收藏是用户的显式动作。只接受 POST；`next` 参数做同源校验，防止被人拿去做开放重定向。
+- **时间线筛选**：`/timeline/?topic=llm`。顶部只列「有已确认里程碑」的主题，不会给你一个点进去永远是空的标签。过滤在数据库里做，不把全部里程碑取回 Python 再筛。
+
+收藏表是分片表，分片键是 `user_id`——「我的收藏」只落一个分片。这也是第 9 周分布式实验要量的查询之一。
+
 ## 开关：双击 start.bat / stop.bat
 
 - start.bat —— 启动本地服务并自动打开 http://127.0.0.1:8000/ ；已经开着就只打开页面。
@@ -172,7 +182,7 @@ tuluo/
   config/            Django 配置（settings / urls / wsgi / asgi）
   core/              业务应用
     ids.py           雪花 ID 生成器
-    models.py        User / Category / Topic / Source / Event / Article / EventView
+    models.py        User / Category / Topic / Source / Event / Article / EventView / Bookmark
     admin.py         后台注册（人工标注就用这里）
     forms.py         注册表单（必须绑到自定义用户表）
     normalize.py     URL / 标题归一化，聚类的前置
@@ -182,7 +192,7 @@ tuluo/
     recommend.py     首页四栏的排序与点击推断
     management/commands/cluster_events.py  聚类命令
     management/commands/classify_topics.py 主题标签全量重算
-    views.py         首页 + 事件详情页
+    views.py         首页 / 搜索 / 时间线 / 详情 / 兴趣 / 收藏
     templates/       页面模板
     static/          本地 CSS，不走 CDN
   ingest/            采集竖线

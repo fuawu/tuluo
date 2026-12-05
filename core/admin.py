@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 
 from .models import (
     Article,
+    Bookmark,
     Category,
     Event,
     EventTopic,
@@ -81,3 +82,10 @@ class UserInterestAdmin(admin.ModelAdmin):
 class EventViewAdmin(admin.ModelAdmin):
     list_display = ("user", "event", "view_count", "last_seen_at")
     list_filter = ("user",)
+
+
+@admin.register(Bookmark)
+class BookmarkAdmin(admin.ModelAdmin):
+    list_display = ("user", "event", "created_at")
+    list_filter = ("user",)
+    search_fields = ("event__title",)

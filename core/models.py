@@ -287,3 +287,38 @@ class EventView(SnowflakeModel):
 
     def __str__(self):
         return f"{self.user} 看过 {self.event_id}"
+
+
+class Bookmark(SnowflakeModel):
+    """用户收藏的事件。分片表，分片键是 user_id。
+
+    和 EventView 分开：浏览是隐式信号（用来推断兴趣），收藏是显式动作
+    （用户明确说"这个我要留着"）。两者语义不同，不能合并。
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_constraint=False,
+        related_name="bookmarks",
+    )
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, db_constraint=False, related_name="bookmarks"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "bookmarks"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "event"], name="uniq_user_event_bookmark"),
+        ]
+        indexes = [
+            # "我的收藏"按用户查、按收藏时间倒序，分片后只落一个分片。
+            models.Index(fields=["user", "-created_at"], name="idx_bookmark_user_time"),
+        ]
+        verbose_name = "收藏"
+        verbose_name_plural = "收藏"
+
+    def __str__(self):
+        return f"{self.user} 收藏 {self.event_id}"
