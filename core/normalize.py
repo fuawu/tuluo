@@ -37,6 +37,18 @@ _CJK = re.compile(r"[\u4e00-\u9fff]")
 _SEPARATORS = re.compile(r"[^\w\u4e00-\u9fff]+")
 
 
+_HN_PREFIX_RE = re.compile(r"^(show|ask|tell)\s+hn\s*[:：]?\s*", re.IGNORECASE)
+
+
+def clean_title(title: str) -> str:
+    """去掉标题里的版面口径（Show HN: / Ask HN:），只留内容。
+
+    这些前缀每篇都有，会让向量互相靠近：阈值 0.85 时四条毫不相干的
+    "Show HN: ..." 曾被并成一个事件。前缀是版式噪声，不是内容。
+    """
+    return _HN_PREFIX_RE.sub("", title).strip()
+
+
 def normalize_url(url: str) -> str:
     """把同一个页面的各种写法收敛成同一个字符串。
 

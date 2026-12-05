@@ -16,6 +16,12 @@ class Command(BaseCommand):
             action="store_true",
             help="抓完不自动聚成事件（默认会聚）",
         )
+        parser.add_argument(
+            "--method",
+            choices=["auto", "jaccard", "embedding"],
+            default="auto",
+            help="聚类方法，auto = 有向量模型就走向量（默认）",
+        )
 
     def handle(self, *args, **options):
         slugs = list(ADAPTERS) if options["source"] == "all" else [options["source"]]
@@ -33,5 +39,7 @@ class Command(BaseCommand):
 
         if options["no_cluster"]:
             return
-        created, attached = cluster_articles()
-        self.stdout.write(f"[event] 新建 {created} 个事件，归并 {attached} 篇")
+        created, attached = cluster_articles(method=options["method"])
+        self.stdout.write(
+            f"[event:{options['method']}] 新建 {created} 个事件，归并 {attached} 篇"
+        )

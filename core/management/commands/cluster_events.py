@@ -3,6 +3,7 @@
 用法：
     uv run python manage.py cluster_events
     uv run python manage.py cluster_events --threshold 0.5
+    uv run python manage.py cluster_events --method jaccard   # 强制用基线
     uv run python manage.py cluster_events --rebuild     # 清空重算，仅开发环境用
 """
 
@@ -22,10 +23,16 @@ class Command(BaseCommand):
             help="时间窗，单位小时（默认 %(default)s）",
         )
         parser.add_argument(
+            "--method",
+            choices=["auto", "jaccard", "embedding"],
+            default=clustering.DEFAULT_METHOD,
+            help="聚类方法；auto = 装得上向量模型就用向量（默认 %(default)s）",
+        )
+        parser.add_argument(
             "--threshold",
             type=float,
-            default=clustering.DEFAULT_THRESHOLD,
-            help="Jaccard 阈值 0~1（默认 %(default)s）",
+            default=None,
+            help="相似度阈值 0~1；不填则按方法取默认（Jaccard 0.45 / embedding 0.72）",
         )
         parser.add_argument(
             "--rebuild",
@@ -34,14 +41,18 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        method = clustering.resolve_method(options["method"])
         if options["rebuild"]:
-            created, attached = clustering.rebuild(threshold=options["threshold"])
+            created, attached = clustering.rebuild(
+                threshold=options["threshold"], method=method
+            )
         else:
             created, attached = clustering.cluster_articles(
                 window_hours=options["window"],
                 threshold=options["threshold"],
+                method=method,
             )
         total = created + attached
         self.stdout.write(
-            f"[event] 处理 {total} 篇，新建 {created} 个事件，归并 {attached} 篇"
+            f"[event:{method}] 处理 {total} 篇，新建 {created} 个事件，归并 {attached} 篇"
         )

@@ -2,7 +2,7 @@
 
 AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类 + 里程碑规则。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。重要度公式还是 v0，个性化推送还没写。
+当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。重要度公式还是 v0，个性化推送还没写。
 
 ## 快速开始
 
@@ -16,6 +16,7 @@ uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件
 uv run python manage.py cluster_events    # 单独重跑聚类（加 --rebuild 清空重算）
+uv run python manage.py cluster_events --method jaccard   # 只用字面基线，做对照实验
 uv run python manage.py mark_milestones   # 标今天的候选，并复核满 7 天的旧候选
 uv run python manage.py backfill --days 30 --source hackernews   # 回放历史，不用等 7 天
 uv run python manage.py runserver
@@ -27,7 +28,34 @@ uv run python manage.py runserver
 
 入库前 url 会先归一化（统一 https、去掉 www. 和末尾斜杠、丢掉 utm_* 这类跟踪参数），所以同一篇文章被不同渠道转发也只会留一行。
 
-聚类是 v0 的笨办法：标题切成 token（中文按字二元组），算 Jaccard 相似度，72 小时窗口内相似度 ≥ 0.45 就归到同一个事件。重要度 = log(1 + 来源权重之和) + 0.5 × log(1 + 独立来源数)。**这两个阈值必须在真实数据上调**，现在是拍的，不是结论。以后换 embedding 时，这套 Jaccard 留着当 baseline，报告里才有可比的数字。
+## 聚类：字面基线 + 向量
+
+两种实现，命令行用 `--method` 切换，默认 `auto`（向量模型可用就用向量，否则退回字面）：
+
+- **jaccard**（基线）：标题切 token（中文按字二元组），72 小时窗口内相似度 ≥ 0.45 归并。
+- **embedding**：标题编码成 512 维向量（`BAAI/bge-small-zh-v1.5`），与已有事件的向量均值算余弦，≥ 0.85 归并。编码前去掉 `Show HN:` 这类版式前缀。
+
+阈值不是拍的，是在 2680 篇真实数据上扫出来的：
+
+| 余弦阈值 | 归并篇数 | 现象 |
+|---|---|---|
+| 0.72 | 1340（50%） | 雪球：106 篇互不相干的 Show HN 并成一个事件 |
+| 0.80 | 201 | 仍会误并 Show HN |
+| **0.85** | **55** | 只剩真正同一件事的不同写法（同一场停飞、同一条禁令） |
+| 0.90 | 29 | 偏保守，漏掉一部分改写 |
+
+同一批数据、同样口径的对照：
+
+| 方法 | 事件数 | 归并篇数 | 合并率 | 其中改写（标题不完全相同） |
+|---|---|---|---|---|
+| jaccard 0.45 | 2640 | 40 | 1.49% | 30 |
+| embedding 0.85 | 2625 | 55 | 2.05% | 37 |
+
+向量抓到了字面抓不到的改写：`Claude's new Personal Finance tool aims to…` 和 `Claude can now analyze your spending…` 被并成一件事。
+
+重要度 = log(1 + 来源权重之和) + 0.5 × log(1 + 独立来源数)。
+
+**必须诚实的三点**：①这批语料 88% 是 Hacker News，英文标题本来就长得像，所以提升只有 1.5% → 2.1%；②跨语言合并在实测中是 0——bge-small-zh 是中文模型，同一件事的中英文标题余弦约 0.36（不相关的约 0.22），够不到 0.85，要跨语言得换多语模型；③换模型、换语料都要重新标阈值，0.85 只对当前模型和这批数据成立。
 
 里程碑走两段式，因为当天的热度会骗人：
 
@@ -55,7 +83,7 @@ DB_ENGINE=sqlite uv run pytest
 
 试过但没接的：机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上。加新源只需要在本目录实现 fetch() 并登记一行。
 
-**已知短板**：中英文媒体报同一件事时，标题字面相似度接近 0，Jaccard 聚不到一起。跨语言聚类必须上 embedding，这正是第 3 阶段要证明的事。
+**已知短板（2026-12-05 实测）**：2680 篇里 Hacker News 占 2373 篇（88%），TechCrunch 262，其余四个源各 10~15 篇。结果全库只有 **9 个事件有 2 个以上来源**，其中跨 24 小时的只有 2 个。里程碑要求"24 小时后有新来源跟进"，这样的语料结构喂不饱它——卡住时间线的是来源覆盖面，不是聚类算法。
 
 ## 回放：用过去一个月的数据验证规则
 
@@ -72,7 +100,7 @@ uv run python manage.py backfill --days 30 --source techcrunch --per-day 100
 
 **2026-12-05 实测**（30 天回放新增 2607 篇：Hacker News 2355 + TechCrunch 252；库里共 2680 篇、2640 个事件）：候选 7 个，**确认 0 个**。
 
-0 不是规则坏了，是它说了实话。确认要求"24 小时后有**新来源**再报同一件事"，而 v0 用标题 Jaccard 聚不到跨来源、跨语言的文章（合并率 1.4%）。所以卡住时间线的是聚类，不是七天等待——换 embedding 聚类之后，同一个回放脚本能直接给出前后对比数字。这就是下一件事。
+0 不是规则坏了，是语料不够宽。确认要求"24 小时后有**新来源**再报同一件事"，而全库只有 9 个事件凑到过两个来源（跨 24 小时的只有 2 个）——见上一节的实测。换 embedding 后合并率从 1.49% 升到 2.05%，但语料没给它们足够的机会：2680 篇里 88% 来自同一个聚合站。
 
 ## 开关：双击 start.bat / stop.bat
 
@@ -91,7 +119,8 @@ tuluo/
     models.py        User / Category / Source / Event / Article / UserInterest
     admin.py         后台注册（人工标注就用这里）
     normalize.py     URL / 标题归一化，聚类的前置
-    clustering.py    文章聚成事件、算重要度
+    clustering.py    文章聚成事件、算重要度（字面 / 向量两种方法）
+    embeddings.py    标题向量化，懒加载 bge-small-zh
     management/commands/cluster_events.py  聚类命令
     views.py         首页 + 事件详情页
     templates/       页面模板
@@ -133,6 +162,7 @@ tuluo/
 
 - docs/adr/0001-stack.md —— 为什么是这个技术栈，放弃了什么
 - docs/adr/0002-sharding-readiness.md —— 为第 9 周分片准备的 8 条规则，红黄绿分级
+- docs/adr/0003-embedding-clustering.md —— 为什么换成向量聚类，0.85 这个阈值怎么来的
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 

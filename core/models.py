@@ -159,6 +159,14 @@ class Article(SnowflakeModel):
     title = models.CharField(max_length=512)
     excerpt = models.TextField(blank=True)
     published_at = models.DateTimeField(db_index=True)
+    # 标题向量（float32 小端）。存库是为了第二次聚类不用重算，
+    # 丢了也无所谓：删掉这一列的值，下次会重新编码。
+    embedding = models.BinaryField(
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="标题向量，聚类用；可以安全地清空后重算",
+    )
     fetched_at = models.DateTimeField(auto_now_add=True)
     lang = models.CharField(max_length=8, default="zh")
 

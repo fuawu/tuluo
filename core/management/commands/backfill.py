@@ -39,6 +39,12 @@ class Command(BaseCommand):
         parser.add_argument("--source", default="hackernews", help="支持时间区间的来源 slug")
         parser.add_argument("--per-day", type=int, default=80, help="每天最多抓多少条")
         parser.add_argument("--skip-fetch", action="store_true", help="只用库里已有数据重放")
+        parser.add_argument(
+            "--method",
+            choices=["auto", "jaccard", "embedding"],
+            default="auto",
+            help="聚类方法；对比实验时分别指定 jaccard / embedding（默认 auto）",
+        )
 
     def handle(self, *args, **options):
         slug = options["source"]
@@ -56,8 +62,10 @@ class Command(BaseCommand):
         if not options["skip_fetch"]:
             self._fetch_history(adapter, slug, start_day, today, options["per_day"])
 
-        created, attached = cluster_articles()
-        self.stdout.write(f"[event] 新建 {created} 个事件，归并 {attached} 篇")
+        created, attached = cluster_articles(method=options["method"])
+        self.stdout.write(
+            f"[event:{options['method']}] 新建 {created} 个事件，归并 {attached} 篇"
+        )
 
         # 回放必须从干净状态开始，否则上次留下的 confirmed 会挡住这次重判
         Event.objects.update(milestone_state=MilestoneState.NONE)
