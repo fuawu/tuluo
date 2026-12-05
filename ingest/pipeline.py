@@ -32,16 +32,19 @@ def _source_row(slug: str) -> Source:
     return source
 
 
-def ingest(slug: str, limit: int = 30) -> tuple[int, int]:
-    """把某个来源的最新条目写进库，返回 (新增数, 已存在数)。"""
+def ingest_items(slug: str, items: list) -> tuple[int, int]:
+    """把一批已经抓到的条目写进库，返回 (新增数, 已存在数)。
+
+    抓取和入库分开，是为了让回填历史时能自己控制时间区间，而不用假装
+    "最新 30 条"就是某个历史时段。
+    """
     if slug not in ADAPTERS:
         raise KeyError(f"未知来源 {slug}，可选：{', '.join(ADAPTERS)}")
 
-    adapter = ADAPTERS[slug]
     source = _source_row(slug)
     created = existing = 0
 
-    for item in adapter.fetch(limit=limit):
+    for item in items:
         _, was_created = Article.objects.get_or_create(
             url_hash=url_hash(item.url),
             defaults={
@@ -59,3 +62,9 @@ def ingest(slug: str, limit: int = 30) -> tuple[int, int]:
             existing += 1
 
     return created, existing
+
+
+def ingest(slug: str, limit: int = 30) -> tuple[int, int]:
+    """把某个来源的最新条目写进库，返回 (新增数, 已存在数)。"""
+    adapter = ADAPTERS[slug]
+    return ingest_items(slug, adapter.fetch(limit=limit))

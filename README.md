@@ -17,6 +17,7 @@ uv run python manage.py createsuperuser
 uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件
 uv run python manage.py cluster_events    # 单独重跑聚类（加 --rebuild 清空重算）
 uv run python manage.py mark_milestones   # 标今天的候选，并复核满 7 天的旧候选
+uv run python manage.py backfill --days 30 --source hackernews   # 回放历史，不用等 7 天
 uv run python manage.py runserver
 ```
 
@@ -55,6 +56,23 @@ DB_ENGINE=sqlite uv run pytest
 试过但没接的：机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上。加新源只需要在本目录实现 fetch() 并登记一行。
 
 **已知短板**：中英文媒体报同一件事时，标题字面相似度接近 0，Jaccard 聚不到一起。跨语言聚类必须上 embedding，这正是第 3 阶段要证明的事。
+
+## 回放：用过去一个月的数据验证规则
+
+不用等 7 天，历史数据已经"发生过了"，可以当天回放一遍：
+
+```bash
+uv run python manage.py backfill --days 30 --source hackernews --per-day 80
+uv run python manage.py backfill --days 30 --source techcrunch --per-day 100
+```
+
+它按天抓取历史 → 聚成事件 → 逐日重放规则（先标当天候选，再以"当天"的视角复核 7 天前的候选），最后清空旧状态从头重判。
+
+**为什么必须逐日重放**：规则假设"当时只能看到当时的数据"。一次拿 30 天数据算完，等于让第一天的判定偷看了后面 30 天的事，这叫前视偏差（lookahead bias），算出来的准确率是假的。
+
+**2026-12-05 实测**（30 天：Hacker News 2355 篇 + TechCrunch 252 篇 → 2312 个事件）：候选 7 个，**确认 0 个**。
+
+0 不是规则坏了，是它说了实话。确认要求"24 小时后有**新来源**再报同一件事"，而 v0 用标题 Jaccard 聚不到跨来源、跨语言的文章（合并率 1.4%）。所以卡住时间线的是聚类，不是七天等待——换 embedding 聚类之后，同一个回放脚本能直接给出前后对比数字。这就是下一件事。
 
 ## 开关：双击 start.bat / stop.bat
 

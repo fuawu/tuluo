@@ -19,7 +19,14 @@ def source(db):
     return Source.objects.create(slug="lab", name="实验室", kind="official", weight=1.0)
 
 
-def _event(category, source, title, when, salience=1.0, follow_up_hours=None):
+@pytest.fixture
+def other_source(db):
+    return Source.objects.create(slug="news", name="媒体", kind="media", weight=0.7)
+
+
+def _event(
+    category, source, title, when, salience=1.0, follow_up_hours=None, follow_up_source=None
+):
     event = Event.objects.create(
         title=title, category=category, first_seen_at=when, salience=salience
     )
@@ -32,7 +39,7 @@ def _event(category, source, title, when, salience=1.0, follow_up_hours=None):
     )
     if follow_up_hours:
         Article.objects.create(
-            source=source,
+            source=follow_up_source or source,
             event=event,
             url=f"https://e.example/{title}-follow",
             title=f"{title} 后续",
@@ -74,9 +81,16 @@ def test_mark_candidates_only_takes_top_and_needs_event_word(category, source):
 
 
 @pytest.mark.django_db
-def test_confirm_needs_follow_up_after_24_hours(category, source):
+def test_confirm_needs_a_new_source_after_24_hours(category, source, other_source):
     old = timezone.now() - timedelta(days=8)
-    _event(category, source, "A 公司发布新模型", old, follow_up_hours=30)
+    _event(
+        category,
+        source,
+        "A 公司发布新模型",
+        old,
+        follow_up_hours=30,
+        follow_up_source=other_source,
+    )
     _event(category, source, "B 公司发布新模型", old)
 
     for event in Event.objects.all():
@@ -88,6 +102,18 @@ def test_confirm_needs_follow_up_after_24_hours(category, source):
     assert [event.title for event in confirmed] == ["A 公司发布新模型"]
     assert [event.title for event in demoted] == ["B 公司发布新模型"]
     assert Event.objects.get(title="B 公司发布新模型").milestone_state == MilestoneState.NONE
+
+
+@pytest.mark.django_db
+def test_same_source_follow_up_does_not_confirm(category, source):
+    old = timezone.now() - timedelta(days=8)
+    _event(category, source, "C 公司发布新模型", old, follow_up_hours=30)
+    Event.objects.update(milestone_state=MilestoneState.CANDIDATE)
+
+    confirmed, demoted = milestones.confirm_old()
+
+    assert confirmed == []
+    assert [event.title for event in demoted] == ["C 公司发布新模型"]
 
 
 @pytest.mark.django_db

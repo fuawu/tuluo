@@ -54,3 +54,12 @@ def test_adapter_declares_what_the_pipeline_needs(slug):
 def test_ingest_rejects_unknown_source():
     with pytest.raises(KeyError):
         pipeline.ingest("nope")
+
+
+def test_ai_filter_ignores_ai_inside_words():
+    from ingest.sources.techcrunch import _looks_ai
+
+    assert _looks_ai("OpenAI launches a new model", "")
+    assert _looks_ai("Why LLMs are bad at math", "")
+    # said / email 里也含 ai，但不是 AI 话题
+    assert not _looks_ai("She said the email arrived", "")

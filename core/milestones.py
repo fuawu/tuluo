@@ -88,9 +88,24 @@ def mark_candidates(day: date | None = None, ratio: float = DAILY_TOP_RATIO) -> 
 
 
 def _has_follow_up(event: Event) -> bool:
-    """首发 24 小时之后，还有没有新的报道。"""
+    """首发 24 小时之后，还有没有"新来源"报道这件事。
+
+    只要求"还有文章"是不够的：同一家媒体隔天再发一篇自己的后续，也满足
+    "还有文章"，但那不叫外部印证。这里要求的是"24 小时内没出现过的来源"
+    才算出新报道——这正是设计文档里说的"7 天后仍有新来源"。
+
+    代价：只有一个数据源时，永远不会有"新来源"，所以单源回放确认数为 0。
+    这不是 bug，是规则想说的话：一家媒体的热度证明不了事情的重要性。
+    """
     later = event.first_seen_at + timedelta(hours=FOLLOW_UP_AFTER_HOURS)
-    return event.articles.filter(published_at__gt=later).exists()
+    early_sources = set(
+        event.articles.filter(published_at__lte=later).values_list("source_id", flat=True)
+    )
+    return (
+        event.articles.filter(published_at__gt=later)
+        .exclude(source_id__in=early_sources)
+        .exists()
+    )
 
 
 def confirm_old(as_of: datetime | None = None) -> tuple[list[Event], list[Event]]:
