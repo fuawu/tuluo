@@ -3,25 +3,60 @@
 {% block title %}图洛 · 最近的事件{% endblock %}
 
 {% block content %}
-<h1>最近的事件</h1>
+{% if personalized %}
+  <h1>今天看什么</h1>
+  {% if interests %}
+    <p class="lead">你的兴趣：{% for name in interests %}<span class="topic">{{ name }}</span>{% endfor %}</p>
 
-{% if events %}
-<ul class="event-list">
-  {% for e in events %}
-  <li class="event">
-    <div class="event-meta">
-      {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
-      {% if e.milestone_state == "confirmed" %}<span class="mile">里程碑</span>{% elif e.milestone_state == "candidate" %}<span class="mile cand">候选</span>{% endif %}
-      <span>重要度 {{ e.salience|floatformat:2 }}</span>
-      <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个来源</span>
-      <time>{{ e.first_seen_at|date:"Y-m-d H:i" }}</time>
-    </div>
-    <h2><a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a></h2>
-    {% if e.summary %}<p>{{ e.summary }}</p>{% endif %}
-  </li>
-  {% endfor %}
-</ul>
+    <section>
+      <h2 class="block-title">为你推荐</h2>
+      <ul class="event-list">
+        {% for e in recommended %}
+          {% include "core/_event.html" %}
+        {% empty %}
+          <li class="empty">最近没有命中你兴趣的事件，先看看下面的最新内容。</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% else %}
+    <p class="tip">还没有选兴趣。<a href="{% url 'core:interests' %}">去选几个方向</a>，首页就会按你的兴趣排。</p>
+  {% endif %}
+
+  {% if possible %}
+    <section>
+      <h2 class="block-title">可能感兴趣</h2>
+      <p class="lead">你点开过{% for name in inferred %}<span class="topic">{{ name }}</span>{% endfor %}的内容，但没主动选它。</p>
+      <ul class="event-list">
+        {% for e in possible %}{% include "core/_event.html" %}{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if bubble %}
+    <section>
+      <h2 class="block-title">换换脑子</h2>
+      <p class="lead">随机两条你兴趣之外的内容，防止越看越窄。</p>
+      <ul class="event-list">
+        {% for e in bubble %}{% include "core/_event.html" %}{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section>
+    <h2 class="block-title">最新事件</h2>
+    <ul class="event-list">
+      {% for e in latest %}{% include "core/_event.html" %}{% empty %}<li class="empty">没有更多了。</li>{% endfor %}
+    </ul>
+  </section>
 {% else %}
-<p class="empty">还没有数据。先运行 manage.py fetch_news 抓文章，再运行 manage.py cluster_events 聚成事件。</p>
+  <h1>最近的事件</h1>
+  <p class="lead">登录后可以选兴趣，首页会按你的兴趣排序，并留一栏随机内容帮你拓宽视野。</p>
+  {% if events %}
+    <ul class="event-list">
+      {% for e in events %}{% include "core/_event.html" %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">还没有数据。先运行 manage.py fetch_news 抓文章，再运行 manage.py cluster_events 聚成事件。</p>
+  {% endif %}
 {% endif %}
 {% endblock %}

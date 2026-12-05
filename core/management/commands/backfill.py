@@ -17,6 +17,7 @@
 
 from datetime import UTC, datetime, time, timedelta
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -66,6 +67,8 @@ class Command(BaseCommand):
         self.stdout.write(
             f"[event:{options['method']}] 新建 {created} 个事件，归并 {attached} 篇"
         )
+        call_command("classify_topics", verbosity=0)
+        self.stdout.write("[topic] 已按当前规则重算主题标签")
 
         # 回放必须从干净状态开始，否则上次留下的 confirmed 会挡住这次重判
         Event.objects.update(milestone_state=MilestoneState.NONE)

@@ -2,7 +2,7 @@
 
 AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。重要度公式还是 v0，个性化推送还没写。
+当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和主题标签目前都是规则，不是模型。
 
 ## 快速开始
 
@@ -14,7 +14,8 @@ docker compose up -d db       # 起 MySQL 8.4，第一次会拉镜像
 uv sync                       # 建 .venv 并装依赖
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
-uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件
+uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件并重算主题
+uv run python manage.py classify_topics   # 只重算主题标签（改完 core/topics.py 的规则就跑它）
 uv run python manage.py cluster_events    # 单独重跑聚类（加 --rebuild 清空重算）
 uv run python manage.py cluster_events --method jaccard   # 只用字面基线，做对照实验
 uv run python manage.py mark_milestones   # 标今天的候选，并复核满 7 天的旧候选
@@ -22,7 +23,7 @@ uv run python manage.py backfill --days 30 --source hackernews   # 回放历史�
 uv run python manage.py runserver
 ```
 
-然后打开 http://127.0.0.1:8000/ 看首页，http://127.0.0.1:8000/timeline/ 看里程碑时间线，http://127.0.0.1:8000/admin/ 看后台。
+然后打开 http://127.0.0.1:8000/ 看首页，点右上角「注册」建一个账号，会先被带到兴趣选择页；选完之后首页就是个性化四栏。http://127.0.0.1:8000/timeline/ 看里程碑时间线，http://127.0.0.1:8000/admin/ 看后台。
 
 抓取是幂等的：同一篇文章抓十次，库里也只有一行（去重键是 url 的 sha256，不是 url 本身）。加一个新来源只需要在 ingest/sources/ 下新建一个模块，实现 fetch()，再去 sources/__init__.py 的 ADAPTERS 里登记一行。
 
@@ -132,6 +133,31 @@ uv run python manage.py backfill --days 30 --source techcrunch --per-day 100
 
 0 不是规则坏了，是语料不够宽。确认要求"24 小时后有**新来源**再报同一件事"，而全库只有 9 个事件凑到过两个来源（跨 24 小时的只有 2 个）——见上一节的实测。换 embedding 后合并率从 1.49% 升到 2.05%，但语料没给它们足够的机会：2680 篇里 88% 来自同一个聚合站。
 
+## 个性化：先规则，后模型
+
+首页登录后有四个栏目，全部由 `core/recommend.py` 算：
+
+| 栏目 | 放什么 | 规则 |
+|---|---|---|
+| 为你推荐 | 命中已选兴趣的事件 | 只放命中，不拿最新充数；按（命中数、重要度、时间）排序 |
+| 可能感兴趣 | 点过、但没主动选的主题 | 从最近 50 次浏览里按浏览次数加权推断，最多 3 个主题 |
+| 换换脑子 | 兴趣之外随机 2 条 | 从已选兴趣之外抽，固定一栏，防止越看越窄 |
+| 最新事件 | 剩下的事件 | 已经在前三栏出现的不再重复 |
+
+兴趣不是 Category。**Category 是站点栏目**（现在只有 `ai`），**Topic 才是用户选的兴趣**（大模型 / 芯片与算力 / 政策与监管等 9 个）。Event 和 Topic 之间用显式的 `EventTopic` through 表，不生成自动 M2M——自动 M2M 会建出带数据库约束的外键，违反分片预埋规则。
+
+主题标签来自关键词规则，不来自模型：
+
+```bash
+uv run python manage.py classify_topics
+```
+
+规则在 `core/topics.py`，全量重算（先删光再重建），改一行规则重跑即可。中文按子串匹配，英文按词边界匹配（所以 `email` 不会命中 `ai`）。当前 2623 个事件打出 999 个标签，9 个主题全都有覆盖。
+
+**为什么 v0 不上模型**：没有真实点击日志就没有训练数据，冷启动阶段任何"智能推荐"都是凭空猜。现在这套规则能解释、能测试、出错能定位；等 `EventView` 攒够几千条真实点击，再把现在的排序当 baseline，训练一个排序模型并和它比。这才是"练小模型"的顺序。
+
+已知取舍：`bubble` 是纯随机，可能连续两天抽到同一条；推断只看最近 50 次浏览，长期兴趣会被短期点击盖住；推荐栏没有做同主题内的多样性约束。
+
 ## 开关：双击 start.bat / stop.bat
 
 - start.bat —— 启动本地服务并自动打开 http://127.0.0.1:8000/ ；已经开着就只打开页面。
@@ -146,12 +172,16 @@ tuluo/
   config/            Django 配置（settings / urls / wsgi / asgi）
   core/              业务应用
     ids.py           雪花 ID 生成器
-    models.py        User / Category / Source / Event / Article / UserInterest
+    models.py        User / Category / Topic / Source / Event / Article / EventView
     admin.py         后台注册（人工标注就用这里）
+    forms.py         注册表单（必须绑到自定义用户表）
     normalize.py     URL / 标题归一化，聚类的前置
     clustering.py    文章聚成事件、算重要度（字面 / 向量两种方法）
     embeddings.py    标题向量化，懒加载 bge-small-zh
+    topics.py        事件 → 主题标签的关键词规则
+    recommend.py     首页四栏的排序与点击推断
     management/commands/cluster_events.py  聚类命令
+    management/commands/classify_topics.py 主题标签全量重算
     views.py         首页 + 事件详情页
     templates/       页面模板
     static/          本地 CSS，不走 CDN
@@ -194,6 +224,7 @@ tuluo/
 - docs/adr/0002-sharding-readiness.md —— 为第 9 周分片准备的 8 条规则，红黄绿分级
 - docs/adr/0003-embedding-clustering.md —— 为什么换成向量聚类，0.85 这个阈值怎么来的
 - docs/adr/0004-cluster-linkage-and-merge.md —— 质心稀释导致的漏判，成员链接 + 二次合并
+- docs/adr/0005-personalized-home.md —— 为什么兴趣用 Topic 而不是 Category，为什么 v0 不上模型
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 

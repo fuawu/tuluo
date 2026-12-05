@@ -1,0 +1,11 @@
+{% extends "core/base.html" %}
+{% block title %}登录 · 图洛{% endblock %}
+{% block content %}
+<h1>登录</h1>
+<form method="post" class="auth-form">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="primary" type="submit">登录</button>
+</form>
+<p class="lead">还没有账号？<a href="{% url 'core:signup' %}">注册一个</a>。</p>
+{% endblock %}

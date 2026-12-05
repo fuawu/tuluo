@@ -1,0 +1,12 @@
+{% extends "core/base.html" %}
+{% block title %}注册 · 图洛{% endblock %}
+{% block content %}
+<h1>注册</h1>
+<p class="lead">只需要用户名和密码。注册完会让你选感兴趣的方向，随时可以改。</p>
+<form method="post" class="auth-form">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="primary" type="submit">注册</button>
+</form>
+<p class="lead">已经有账号？<a href="{% url 'core:login' %}">直接登录</a>。</p>
+{% endblock %}

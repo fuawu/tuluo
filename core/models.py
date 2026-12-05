@@ -57,6 +57,26 @@ class Category(SnowflakeModel):
         return self.name
 
 
+class Topic(SnowflakeModel):
+    """细粒度主题（大模型 / 芯片 / 政策 ...）。
+
+    Category 是站点栏目（现在只有 ai），Topic 才是用户真正选的兴趣。
+    标签来自 core/topics.py 的关键词规则，可全量重算。
+    """
+
+    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "topics"
+        verbose_name = "主题标签"
+        verbose_name_plural = "主题标签"
+
+    def __str__(self):
+        return self.name
+
+
 class Source(SnowflakeModel):
     """数据源。分片时同样配成广播表。"""
 
@@ -117,6 +137,9 @@ class Event(SnowflakeModel):
         default=MilestoneState.NONE,
         db_index=True,
     )
+    topics = models.ManyToManyField(
+        Topic, through="EventTopic", related_name="events", blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -131,6 +154,28 @@ class Event(SnowflakeModel):
 
     def __str__(self):
         return self.title[:60]
+
+
+class EventTopic(SnowflakeModel):
+    """事件 ↔ 主题。显式 through 表，避免自动 M2M 建出带约束的外键。"""
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, db_constraint=False, related_name="topic_links"
+    )
+    topic = models.ForeignKey(
+        Topic, on_delete=models.CASCADE, db_constraint=False, related_name="event_links"
+    )
+
+    class Meta:
+        db_table = "event_topics"
+        constraints = [
+            models.UniqueConstraint(fields=["event", "topic"], name="uniq_event_topic"),
+        ]
+        verbose_name = "事件主题"
+        verbose_name_plural = "事件主题"
+
+    def __str__(self):
+        return f"{self.event_id} -> {self.topic_id}"
 
 
 class Article(SnowflakeModel):
@@ -186,7 +231,7 @@ class Article(SnowflakeModel):
 
 
 class UserInterest(SnowflakeModel):
-    """用户兴趣权重。分片表，分片键是 user_id。"""
+    """用户主动选择的兴趣主题。分片表，分片键是 user_id。"""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -194,8 +239,8 @@ class UserInterest(SnowflakeModel):
         db_constraint=False,
         related_name="interests",
     )
-    category = models.ForeignKey(
-        Category, on_delete=models.CASCADE, db_constraint=False, related_name="interests"
+    topic = models.ForeignKey(
+        Topic, on_delete=models.CASCADE, db_constraint=False, related_name="interests"
     )
     score = models.FloatField(default=1.0)
     updated_at = models.DateTimeField(auto_now=True)
@@ -203,10 +248,42 @@ class UserInterest(SnowflakeModel):
     class Meta:
         db_table = "user_interests"
         constraints = [
-            models.UniqueConstraint(fields=["user", "category"], name="uniq_user_category"),
+            models.UniqueConstraint(fields=["user", "topic"], name="uniq_user_topic"),
         ]
         verbose_name = "用户兴趣"
         verbose_name_plural = "用户兴趣"
 
     def __str__(self):
-        return f"{self.user} -> {self.category}"
+        return f"{self.user} -> {self.topic}"
+
+
+class EventView(SnowflakeModel):
+    """用户打开过某个事件，是"点击推断兴趣"的原料。
+
+    只记录"看过几次、最近一次什么时候"，不记录停留时长——那需要前端埋点，
+    这一版刻意不做。
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_constraint=False,
+        related_name="event_views",
+    )
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, db_constraint=False, related_name="views"
+    )
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+    view_count = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "event_views"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "event"], name="uniq_user_event_view"),
+        ]
+        verbose_name = "浏览记录"
+        verbose_name_plural = "浏览记录"
+
+    def __str__(self):
+        return f"{self.user} 看过 {self.event_id}"

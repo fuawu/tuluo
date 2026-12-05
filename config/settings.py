@@ -78,6 +78,11 @@ else:
 # 因为 Django 换 AUTH_USER_MODEL 之后几乎无法回头。
 AUTH_USER_MODEL = "core.User"
 
+# 登录相关页面的落点。没登录的人点"兴趣"会被带回登录页。
+LOGIN_URL = "/accounts/login/"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

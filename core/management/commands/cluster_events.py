@@ -7,6 +7,7 @@
     uv run python manage.py cluster_events --rebuild     # 清空重算，仅开发环境用
 """
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from core import clustering
@@ -68,3 +69,5 @@ class Command(BaseCommand):
         )
         if merged:
             self.stdout.write(f"  二次合并：{merged} 个事件合进了别的簇")
+        call_command("classify_topics", verbosity=0)
+        self.stdout.write("[topic] 已按当前规则重算主题标签")

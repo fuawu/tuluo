@@ -1,3 +1,4 @@
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from core.clustering import cluster_articles
@@ -43,3 +44,5 @@ class Command(BaseCommand):
         self.stdout.write(
             f"[event:{options['method']}] 新建 {created} 个事件，归并 {attached} 篇"
         )
+        call_command("classify_topics", verbosity=0)
+        self.stdout.write("[topic] 已按当前规则重算主题标签")

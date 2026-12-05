@@ -1,7 +1,17 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Article, Category, Event, Source, User, UserInterest
+from .models import (
+    Article,
+    Category,
+    Event,
+    EventTopic,
+    EventView,
+    Source,
+    Topic,
+    User,
+    UserInterest,
+)
 
 
 @admin.register(User)
@@ -15,11 +25,23 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ("name", "slug")
 
 
+@admin.register(Topic)
+class TopicAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug")
+    search_fields = ("name", "slug")
+
+
 @admin.register(Source)
 class SourceAdmin(admin.ModelAdmin):
     list_display = ("name", "kind", "weight", "active")
     list_filter = ("kind", "active")
     search_fields = ("name", "slug")
+
+
+class EventTopicInline(admin.TabularInline):
+    model = EventTopic
+    extra = 0
+    autocomplete_fields = ("topic",)
 
 
 @admin.register(Event)
@@ -30,6 +52,8 @@ class EventAdmin(admin.ModelAdmin):
     date_hierarchy = "first_seen_at"
     ordering = ("-first_seen_at",)
     autocomplete_fields = ("category",)
+    # topics 用的是显式 through 表，不能用 filter_horizontal，改用内联编辑
+    inlines = (EventTopicInline,)
 
 
 @admin.register(Article)
@@ -41,7 +65,19 @@ class ArticleAdmin(admin.ModelAdmin):
     ordering = ("-published_at",)
 
 
+@admin.register(EventTopic)
+class EventTopicAdmin(admin.ModelAdmin):
+    list_display = ("event", "topic")
+    list_filter = ("topic",)
+
+
 @admin.register(UserInterest)
 class UserInterestAdmin(admin.ModelAdmin):
-    list_display = ("user", "category", "score", "updated_at")
-    list_filter = ("category",)
+    list_display = ("user", "topic", "score", "updated_at")
+    list_filter = ("topic",)
+
+
+@admin.register(EventView)
+class EventViewAdmin(admin.ModelAdmin):
+    list_display = ("user", "event", "view_count", "last_seen_at")
+    list_filter = ("user",)
