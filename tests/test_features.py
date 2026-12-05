@@ -28,6 +28,19 @@ def event(db, category):
 
 
 @pytest.mark.django_db
+def test_interests_are_grouped_by_kind(client):
+    user = User.objects.create_user("grouped", "grouped@example.com", "pw-123456")
+    Topic.objects.create(slug="test-domain", name="测试领域", kind="domain")
+    Topic.objects.create(slug="test-region", name="测试地区", kind="region")
+    client.force_login(user)
+
+    body = client.get(reverse("core:interests")).content.decode()
+    assert "领域" in body
+    assert "地区" in body
+    assert body.index("领域") < body.index("地区")
+
+
+@pytest.mark.django_db
 def test_search_matches_title_and_summary(client, category, event):
     Event.objects.create(
         title="芯片出口新规",

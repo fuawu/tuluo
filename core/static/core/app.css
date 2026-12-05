@@ -138,6 +138,16 @@ footer {
   font-size: 12px;
   font-weight: 500;
 }
+.topic-domain { background: #eef2ff; color: #3730a3; }
+.topic-theme { background: #ecfdf5; color: #047857; }
+.topic-event { background: #fff7ed; color: #c2410c; }
+.topic-region { background: #f0f9ff; color: #0369a1; }
+.topic-org { background: #fdf2f8; color: #be185d; }
+.interest-group {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 26px 0 8px;
+}
 
 .inline-form { display: inline; margin: 0; }
 .link-button {

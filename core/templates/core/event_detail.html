@@ -7,7 +7,7 @@
     <div class="event-meta">
       {% if event.category %}<span class="cat">{{ event.category.name }}</span>{% endif %}
       {% if event.milestone_state == "confirmed" %}<span class="mile">里程碑</span>{% elif event.milestone_state == "candidate" %}<span class="mile cand">候选</span>{% endif %}
-      {% for t in event.topics.all %}<span class="topic">{{ t.name }}</span>{% endfor %}
+      {% for t in event.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}
       <span>{{ event.first_seen_at|date:"Y-m-d H:i" }} UTC 首发</span>
       <span>重要度 {{ event.salience|floatformat:2 }}</span>
       <span>{{ articles|length }} 篇报道 / {{ source_count }} 个来源</span>

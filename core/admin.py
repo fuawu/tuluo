@@ -28,7 +28,8 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Topic)
 class TopicAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug")
+    list_display = ("name", "slug", "kind")
+    list_filter = ("kind",)
     search_fields = ("name", "slug")
 
 

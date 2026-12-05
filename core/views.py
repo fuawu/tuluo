@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from . import recommend
 from .forms import SignupForm
 from .models import Bookmark, Event, EventView, MilestoneState, Topic, UserInterest
+from .topics import KIND_LABELS
 
 # 首页一次取多少条。刻意不用 Paginator：OFFSET 分页在分片下会退化成
 # "每个分片各取 N 条再归并"，翻到越深越慢。要翻页时改成游标分页
@@ -57,7 +58,7 @@ def timeline(request):
     topics = (
         Topic.objects.filter(events__milestone_state=MilestoneState.CONFIRMED)
         .distinct()
-        .order_by("name")
+        .order_by("kind", "name")
     )
     slug = request.GET.get("topic", "").strip()
     current_topic = None
@@ -183,7 +184,7 @@ def signup(request):
 @login_required
 def interests(request):
     """兴趣选择：整批替换，不做逐条增删——表单一次提交就是一次完整状态。"""
-    topics = list(Topic.objects.order_by("slug"))
+    topics = list(Topic.objects.order_by("kind", "slug"))
     if request.method == "POST":
         known = {topic.slug for topic in topics}
         selected = set(request.POST.getlist("topics")) & known
@@ -201,4 +202,13 @@ def interests(request):
     selected = set(
         UserInterest.objects.filter(user=request.user).values_list("topic__slug", flat=True)
     )
-    return render(request, "core/interests.html", {"topics": topics, "selected": selected})
+    groups = [
+        (label, [topic for topic in topics if topic.kind == kind])
+        for kind, label in KIND_LABELS
+    ]
+    groups = [(label, items) for label, items in groups if items]
+    return render(
+        request,
+        "core/interests.html",
+        {"topics": topics, "groups": groups, "selected": selected},
+    )

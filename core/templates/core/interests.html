@@ -2,18 +2,21 @@
 {% block title %}我的兴趣 · 图洛{% endblock %}
 {% block content %}
 <h1>你关心什么</h1>
-<p class="lead">可多选。首页的"为你推荐"只放命中这些主题的事件；点开但没选的主题会出现在"可能感兴趣"里。</p>
-{% if topics %}
+<p class="lead">可多选。首页的"为你推荐"只放命中这些标签的事件；点开但没选的主题会出现在"可能感兴趣"里。</p>
+{% if groups %}
   <form method="post">
     {% csrf_token %}
-    <div class="interest-grid">
-      {% for t in topics %}
-        <label class="interest">
-          <input type="checkbox" name="topics" value="{{ t.slug }}"{% if t.slug in selected %} checked{% endif %}>
-          <span>{{ t.name }}</span>
-        </label>
-      {% endfor %}
-    </div>
+    {% for label, items in groups %}
+      <h2 class="interest-group">{{ label }}</h2>
+      <div class="interest-grid">
+        {% for t in items %}
+          <label class="interest">
+            <input type="checkbox" name="topics" value="{{ t.slug }}"{% if t.slug in selected %} checked{% endif %}>
+            <span>{{ t.name }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    {% endfor %}
     <button class="primary" type="submit">保存兴趣</button>
   </form>
 {% else %}

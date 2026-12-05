@@ -21,7 +21,7 @@
     <a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a>
     <div class="event-meta">
       {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
-      {% for t in e.topics.all %}<span class="topic">{{ t.name }}</span>{% endfor %}
+      {% for t in e.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}
       <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个来源</span>
     </div>
   </li>

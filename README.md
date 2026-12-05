@@ -2,7 +2,7 @@
 
 AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和主题标签目前都是规则，不是模型。
+当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 五维事件标签 + 安全基线测试。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
 
 ## 快速开始
 
@@ -15,7 +15,7 @@ uv sync                       # 建 .venv 并装依赖
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件并重算主题
-uv run python manage.py classify_topics   # 只重算主题标签（改完 core/topics.py 的规则就跑它）
+uv run python manage.py classify_topics   # 只重算事件标签（改完 core/topics.py 的规则就跑它）
 uv run python manage.py cluster_events    # 单独重跑聚类（加 --rebuild 清空重算）
 uv run python manage.py cluster_events --method jaccard   # 只用字面基线，做对照实验
 uv run python manage.py mark_milestones   # 标今天的候选，并复核满 7 天的旧候选
@@ -144,15 +144,29 @@ uv run python manage.py backfill --days 30 --source techcrunch --per-day 100
 | 换换脑子 | 兴趣之外随机 2 条 | 从已选兴趣之外抽，固定一栏，防止越看越窄 |
 | 最新事件 | 剩下的事件 | 已经在前三栏出现的不再重复 |
 
-兴趣不是 Category。**Category 是站点栏目**（现在只有 `ai`），**Topic 才是用户选的兴趣**（大模型 / 芯片与算力 / 政策与监管等 9 个）。Event 和 Topic 之间用显式的 `EventTopic` through 表，不生成自动 M2M——自动 M2M 会建出带数据库约束的外键，违反分片预埋规则。
+兴趣不是 Category。**Category 是站点栏目**（现在只有 `ai`），**Topic 才是用户选的兴趣**。Topic 现在按五个维度组织（`Topic.kind`）：
 
-主题标签来自关键词规则，不来自模型：
+| 维度 | 例子 | 每事件上限 |
+|---|---|---|
+| `domain` 领域 | 大模型 / 智能体 / 芯片与算力 / 机器人与具身智能 / 安全与对齐 | 2 |
+| `theme` 主题 | 开源 | 1 |
+| `event` 事件类型 | 产品发布 / 融资与并购 / 政策与监管 / 研究与论文 / 事故与故障 | 1（按优先级只留一个） |
+| `region` 地区 | 中国 / 美国 / 欧洲 / 日本 / 韩国 / 英国 | 2 |
+| `org` 组织 | OpenAI / 英伟达 / Anthropic / 谷歌 / 微软…… | 2 |
+
+Event 和 Topic 之间用显式的 `EventTopic` through 表，不生成自动 M2M——自动 M2M 会建出带数据库约束的外键，违反分片预埋规则。时间不做标签：`Event.first_seen_at` 已经是字段，再打一个“2026”只会制造无用标签。
+
+事件标签来自关键词规则，不来自模型：
 
 ```bash
 uv run python manage.py classify_topics
 ```
 
-规则在 `core/topics.py`，全量重算（先删光再重建），改一行规则重跑即可。中文按子串匹配，英文按词边界匹配（所以 `email` 不会命中 `ai`）。当前 2623 个事件打出 999 个标签，9 个主题全都有覆盖。
+规则在 `core/topics.py`，全量重算（先删光再重建），改一行规则重跑即可。中文按子串匹配，英文按词边界匹配（所以 `email` 不会命中 `ai`）。**只从标题找证据，不读摘要**：摘要里的泛词会把“提到 AI”误判成“属于 AI 领域”。
+
+当前 2623 个事件打出 1238 个标签，**923 个事件至少有一个标签（35.2%）**；领域 587、主题 67、事件类型 101、地区 97、组织 386。覆盖率不高是故意的——规则宁可漏，也不把 `pen and paper` 标成“研究与论文”、把 `crash prediction` 标成“事故”、把 `SpaceX launch` 标成“产品发布”。多义词 `paper`、`crash`、`launch` 已从关键词里删掉；`incident-response` 工具也不再算事故。
+
+**规则标签的天花板**：它读不懂反讽、否定和上下文，35% 是当前词表的诚实上限。等人工标注攒够，再拿现在的规则结果当 baseline，比较 embedding 分类或小模型；没有 baseline 的“上模型”不算实验。
 
 **为什么 v0 不上模型**：没有真实点击日志就没有训练数据，冷启动阶段任何"智能推荐"都是凭空猜。现在这套规则能解释、能测试、出错能定位；等 `EventView` 攒够几千条真实点击，再把现在的排序当 baseline，训练一个排序模型并和它比。这才是"练小模型"的顺序。
 
@@ -188,10 +202,10 @@ tuluo/
     normalize.py     URL / 标题归一化，聚类的前置
     clustering.py    文章聚成事件、算重要度（字面 / 向量两种方法）
     embeddings.py    标题向量化，懒加载 bge-small-zh
-    topics.py        事件 → 主题标签的关键词规则
+    topics.py        事件 → 事件标签的关键词规则
     recommend.py     首页四栏的排序与点击推断
     management/commands/cluster_events.py  聚类命令
-    management/commands/classify_topics.py 主题标签全量重算
+    management/commands/classify_topics.py 事件标签全量重算
     views.py         首页 / 搜索 / 时间线 / 详情 / 兴趣 / 收藏
     templates/       页面模板
     static/          本地 CSS，不走 CDN
@@ -228,6 +242,14 @@ tuluo/
 - 开 PR 后 CI 变绿才允许合并；红着不合并，也不许把 CI 改成永远绿。
 - 任何接口字段变动，先改 docs/contract.md 再改代码。
 
+## 安全：现在防住了什么，还缺什么
+
+**SQL 注入**：全项目只用 Django ORM，没有 `.raw()`、`.extra()`、`RawSQL` 或 `cursor.execute()`；搜索的 `icontains` 由 ORM 参数化，用户输入不会被拼进 SQL。`tests/test_security.py` 用注入字符串搜一次，确认仍返回 200 且不泄露正常事件。
+
+**XSS**：模板默认转义，全项目没有 `|safe`、`mark_safe` 或关闭 autoescape；标题里塞 `<script>` 的测试通过。**CSRF**：所有 POST 表单（登录、注册、收藏、退出、兴趣选择）都带 `{% csrf_token %}`；不带 token 的收藏 POST 返回 403。**点击劫持 / MIME 嗅探**：`XFrameOptionsMiddleware` 返回 `X-Frame-Options: DENY`，并带 `X-Content-Type-Options: nosniff`。**开放重定向**：收藏后的 `next` 参数用 `url_has_allowed_host_and_scheme` 做同源校验。
+
+还没做，公开前必须补：登录限流与爆破防护、CSP/HSTS/HTTPS、生产环境的 `DEBUG=0` 和强 `SECRET_KEY`、依赖漏洞扫描、审计日志。当前 `DEBUG` 默认是 1，`SECRET_KEY` 有开发默认值，**只适合本地演示，不能直接暴露公网**。
+
 ## 文档索引
 
 - docs/adr/0001-stack.md —— 为什么是这个技术栈，放弃了什么
@@ -235,6 +257,7 @@ tuluo/
 - docs/adr/0003-embedding-clustering.md —— 为什么换成向量聚类，0.85 这个阈值怎么来的
 - docs/adr/0004-cluster-linkage-and-merge.md —— 质心稀释导致的漏判，成员链接 + 二次合并
 - docs/adr/0005-personalized-home.md —— 为什么兴趣用 Topic 而不是 Category，为什么 v0 不上模型
+- docs/adr/0006-multidimensional-topics.md —— 五维标签、每维限额、35% 覆盖率为什么是故意的
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 

@@ -57,15 +57,29 @@ class Category(SnowflakeModel):
         return self.name
 
 
+class TopicKind(models.TextChoices):
+    """标签维度。同一个 Topic 表存多种维度，UI 按 kind 分组展示。"""
+
+    DOMAIN = "domain", "领域"
+    THEME = "theme", "主题"
+    EVENT = "event", "事件类型"
+    REGION = "region", "地区"
+    ORG = "org", "组织"
+
+
 class Topic(SnowflakeModel):
-    """细粒度主题（大模型 / 芯片 / 政策 ...）。
+    """细粒度标签（大模型 / 芯片 / 政策 / 美国 / OpenAI ...）。
 
     Category 是站点栏目（现在只有 ai），Topic 才是用户真正选的兴趣。
-    标签来自 core/topics.py 的关键词规则，可全量重算。
+    kind 把"领域 / 主题 / 事件类型 / 地区 / 组织"分开，避免把不同维度的
+    词混成一个扁平列表。标签来自 core/topics.py 的规则，可全量重算。
     """
 
     slug = models.SlugField(max_length=64, unique=True)
     name = models.CharField(max_length=64)
+    kind = models.CharField(
+        max_length=16, choices=TopicKind.choices, default=TopicKind.DOMAIN, db_index=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
