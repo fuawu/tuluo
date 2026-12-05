@@ -2,7 +2,7 @@
 
 AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类。能建表、从 Hacker News 和量子位抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道。重要度公式还是 v0，里程碑规则、个性化推送都还没写。
+当前阶段：骨架 + 采集 + 事件聚类。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道。重要度公式还是 v0，里程碑规则、个性化推送都还没写。
 
 ## 快速开始
 
@@ -32,6 +32,21 @@ uv run python manage.py runserver
 ```bash
 DB_ENGINE=sqlite uv run pytest
 ```
+
+## 数据源
+
+| slug | 来源 | 类型 | 权重 | 怎么接的 |
+|---|---|---|---|---|
+| arxiv | arXiv cs.AI | official | 1.0 | 官方 Atom API，按提交时间倒序 |
+| openai | OpenAI News | official | 1.0 | 官方 RSS |
+| techcrunch | TechCrunch AI | media | 0.7 | 频道 RSS |
+| theverge | The Verge AI | media | 0.7 | 频道 RSS |
+| qbitai | 量子位 | media | 0.7 | 全站 RSS |
+| hackernews | Hacker News | aggregator | 0.3 | Algolia API，自带 points / comments |
+
+试过但没接的：机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上。加新源只需要在本目录实现 fetch() 并登记一行。
+
+**已知短板**：中英文媒体报同一件事时，标题字面相似度接近 0，Jaccard 聚不到一起。跨语言聚类必须上 embedding，这正是第 3 阶段要证明的事。
 
 ## 开关：双击 start.bat / stop.bat
 
