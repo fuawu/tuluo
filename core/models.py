@@ -88,6 +88,14 @@ class Source(SnowflakeModel):
         return self.name
 
 
+class MilestoneState(models.TextChoices):
+    """里程碑是两段式判定的，所以存三态而不是一个布尔值。"""
+
+    NONE = "none", "普通事件"
+    CANDIDATE = "candidate", "候选里程碑"
+    CONFIRMED = "confirmed", "已确认里程碑"
+
+
 class Event(SnowflakeModel):
     """事件：时间线上的一个节点。
 
@@ -103,7 +111,12 @@ class Event(SnowflakeModel):
     )
     first_seen_at = models.DateTimeField(db_index=True)
     salience = models.FloatField(default=0.0, db_index=True)
-    is_milestone = models.BooleanField(default=False, db_index=True)
+    milestone_state = models.CharField(
+        max_length=16,
+        choices=MilestoneState.choices,
+        default=MilestoneState.NONE,
+        db_index=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -31,7 +31,7 @@ def test_can_create_event_and_article():
 
     assert event.id > 0
     assert event.salience == 0.0
-    assert event.is_milestone is False
+    assert event.milestone_state == "none"
     assert article.event_id == event.id
     assert Article.objects.count() == 1
 

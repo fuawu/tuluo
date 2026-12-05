@@ -24,8 +24,8 @@ class SourceAdmin(admin.ModelAdmin):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "salience", "is_milestone", "first_seen_at")
-    list_filter = ("is_milestone", "category")
+    list_display = ("title", "category", "salience", "milestone_state", "first_seen_at")
+    list_filter = ("milestone_state", "category")
     search_fields = ("title",)
     date_hierarchy = "first_seen_at"
     ordering = ("-first_seen_at",)

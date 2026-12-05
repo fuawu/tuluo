@@ -1,0 +1,108 @@
+"""里程碑规则的测试：两段式判定要能分开验证。"""
+
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+
+from core import milestones
+from core.models import Article, Category, Event, MilestoneState, Source
+
+
+@pytest.fixture
+def category(db):
+    return Category.objects.create(slug="ai", name="AI")
+
+
+@pytest.fixture
+def source(db):
+    return Source.objects.create(slug="lab", name="实验室", kind="official", weight=1.0)
+
+
+def _event(category, source, title, when, salience=1.0, follow_up_hours=None):
+    event = Event.objects.create(
+        title=title, category=category, first_seen_at=when, salience=salience
+    )
+    Article.objects.create(
+        source=source,
+        event=event,
+        url=f"https://e.example/{title}",
+        title=title,
+        published_at=when,
+    )
+    if follow_up_hours:
+        Article.objects.create(
+            source=source,
+            event=event,
+            url=f"https://e.example/{title}-follow",
+            title=f"{title} 后续",
+            published_at=when + timedelta(hours=follow_up_hours),
+        )
+    return event
+
+
+def test_event_word_matches_chinese_and_english():
+    assert milestones.has_event_word("OpenAI 发布 GPT-6")
+    assert milestones.has_event_word("Anthropic launches Claude 5")
+    assert not milestones.has_event_word("英伟达财报超预期")
+
+
+def test_daily_quota_has_a_floor():
+    assert milestones.daily_quota(0) == 0
+    assert milestones.daily_quota(5) == milestones.MIN_PER_DAY
+    assert milestones.daily_quota(1000) == 10
+
+
+@pytest.mark.django_db
+def test_mark_candidates_only_takes_top_and_needs_event_word(category, source):
+    now = timezone.now()
+    _event(category, source, "发布会推迟了", now, salience=9.0)
+    _event(category, source, "OpenAI 发布 GPT-6", now, salience=8.0)
+    _event(category, source, "无聊的日常新闻", now, salience=7.0)
+    _event(category, source, "更不重要的事", now, salience=1.0)
+
+    picked = milestones.mark_candidates(day=now.date())
+    titles = [event.title for event in picked]
+
+    # 只在当天前 3 名里挑；第 4 名再好也轮不到
+    assert "无聊的日常新闻" not in titles
+    assert "更不重要的事" not in titles
+    assert "OpenAI 发布 GPT-6" in titles
+    # 已知假阳性：'发布会推迟' 也含 '发布'，规则会把它当候选。
+    # 这是故意的取舍——宁可多一个候选，也不漏掉真发布，靠 7 天追认兜底。
+    assert "发布会推迟了" in titles
+
+
+@pytest.mark.django_db
+def test_confirm_needs_follow_up_after_24_hours(category, source):
+    old = timezone.now() - timedelta(days=8)
+    _event(category, source, "A 公司发布新模型", old, follow_up_hours=30)
+    _event(category, source, "B 公司发布新模型", old)
+
+    for event in Event.objects.all():
+        event.milestone_state = MilestoneState.CANDIDATE
+        event.save(update_fields=["milestone_state"])
+
+    confirmed, demoted = milestones.confirm_old()
+
+    assert [event.title for event in confirmed] == ["A 公司发布新模型"]
+    assert [event.title for event in demoted] == ["B 公司发布新模型"]
+    assert Event.objects.get(title="B 公司发布新模型").milestone_state == MilestoneState.NONE
+
+
+@pytest.mark.django_db
+def test_timeline_lists_only_confirmed(client, category, source):
+    now = timezone.now()
+    confirmed = _event(category, source, "已确认的里程碑", now)
+    candidate = _event(category, source, "还只是候选", now)
+    confirmed.milestone_state = MilestoneState.CONFIRMED
+    confirmed.save(update_fields=["milestone_state"])
+    candidate.milestone_state = MilestoneState.CANDIDATE
+    candidate.save(update_fields=["milestone_state"])
+
+    response = client.get("/timeline/")
+
+    body = response.content.decode()
+    assert response.status_code == 200
+    assert "已确认的里程碑" in body
+    assert "还只是候选" not in body

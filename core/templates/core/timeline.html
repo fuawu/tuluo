@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+
+{% block title %}时间线 · 图洛{% endblock %}
+
+{% block content %}
+<h1>里程碑时间线</h1>
+<p class="lead">只有通过两段式判定的事件才在这里：当天排名靠前，且七天后仍有跟进报道。</p>
+
+{% if milestones %}
+<ol class="timeline">
+  {% for e in milestones %}
+  <li>
+    <time>{{ e.first_seen_at|date:"Y-m-d" }}</time>
+    <a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a>
+    <div class="event-meta">
+      {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
+      <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个来源</span>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="empty">还没有确认的里程碑。等第一批候选满 7 天后复核，这里就会有内容。</p>
+{% endif %}
+{% endblock %}
