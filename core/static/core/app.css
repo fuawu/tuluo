@@ -69,3 +69,20 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
+
+.event h2 a { color: var(--ink); text-decoration: none; }
+.event h2 a:hover { color: var(--accent); }
+
+.back { font-size: 14px; margin: 0 0 16px; }
+.back a { color: var(--accent); text-decoration: none; }
+
+.detail h1 { font-size: 24px; margin: 8px 0 12px; }
+.detail .summary { color: #374151; margin: 0; }
+
+.section-title { font-size: 15px; margin: 32px 0 8px; color: var(--muted); }
+
+.article-list { list-style: none; margin: 0; padding: 0; }
+.article-list li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.article-list a { color: var(--accent); text-decoration: none; font-weight: 500; }
+.article-list a:hover { text-decoration: underline; }
+.article-list .event-meta { margin-top: 4px; }

@@ -8,12 +8,13 @@ Article.save 的注释（MySQL 索引键长上限）。
 import hashlib
 
 from core.models import Article, Source
+from core.normalize import normalize_url
 
 from .sources import ADAPTERS
 
 
 def url_hash(url: str) -> str:
-    return hashlib.sha256(url.encode("utf-8")).hexdigest()
+    return hashlib.sha256(normalize_url(url).encode("utf-8")).hexdigest()
 
 
 def _source_row(slug: str) -> Source:

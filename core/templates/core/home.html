@@ -10,17 +10,18 @@
   {% for e in events %}
   <li class="event">
     <div class="event-meta">
-      <span class="cat">{{ e.category.name }}</span>
+      {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
       {% if e.is_milestone %}<span class="mile">里程碑</span>{% endif %}
       <span>重要度 {{ e.salience|floatformat:2 }}</span>
+      <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个来源</span>
       <time>{{ e.first_seen_at|date:"Y-m-d H:i" }}</time>
     </div>
-    <h2>{{ e.title }}</h2>
+    <h2><a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a></h2>
     {% if e.summary %}<p>{{ e.summary }}</p>{% endif %}
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="empty">还没有数据。先到 /admin/ 建一个主题和一个数据源，然后运行抓取命令。</p>
+<p class="empty">还没有数据。先运行 manage.py fetch_news 抓文章，再运行 manage.py cluster_events 聚成事件。</p>
 {% endif %}
 {% endblock %}

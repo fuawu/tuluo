@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
 
+from core.clustering import cluster_articles
 from ingest.pipeline import ingest
 from ingest.sources import ADAPTERS
 
@@ -10,6 +11,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--source", default="all", help="来源 slug，或 all")
         parser.add_argument("--limit", type=int, default=30, help="每个来源最多取多少条")
+        parser.add_argument(
+            "--no-cluster",
+            action="store_true",
+            help="抓完不自动聚成事件（默认会聚）",
+        )
 
     def handle(self, *args, **options):
         slugs = list(ADAPTERS) if options["source"] == "all" else [options["source"]]
@@ -24,3 +30,8 @@ class Command(BaseCommand):
                 self.stderr.write(f"[{slug}] 抓取失败：{exc}")
                 continue
             self.stdout.write(f"[{slug}] 新增 {created} 条，已存在 {existing} 条")
+
+        if options["no_cluster"]:
+            return
+        created, attached = cluster_articles()
+        self.stdout.write(f"[event] 新建 {created} 个事件，归并 {attached} 篇")

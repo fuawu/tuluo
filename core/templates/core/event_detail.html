@@ -1,0 +1,32 @@
+{% extends "core/base.html" %}
+{% block title %}{{ event.title }} · 图洛{% endblock %}
+{% block content %}
+  <p class="back"><a href="{% url 'core:home' %}">← 回到事件列表</a></p>
+
+  <article class="detail">
+    <div class="event-meta">
+      {% if event.category %}<span class="cat">{{ event.category.name }}</span>{% endif %}
+      {% if event.is_milestone %}<span class="mile">里程碑</span>{% endif %}
+      <span>{{ event.first_seen_at|date:"Y-m-d H:i" }} UTC 首发</span>
+      <span>重要度 {{ event.salience|floatformat:2 }}</span>
+      <span>{{ articles|length }} 篇报道 / {{ source_count }} 个来源</span>
+    </div>
+    <h1>{{ event.title }}</h1>
+    {% if event.summary %}<p class="summary">{{ event.summary }}</p>{% endif %}
+  </article>
+
+  <h2 class="section-title">相关报道</h2>
+  <ul class="article-list">
+    {% for article in articles %}
+      <li>
+        <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+        <div class="event-meta">
+          <span>{{ article.source.name }}</span>
+          <span>{{ article.published_at|date:"Y-m-d H:i" }}</span>
+        </div>
+      </li>
+    {% empty %}
+      <li class="empty">这个事件下还没有文章。</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

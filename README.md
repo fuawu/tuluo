@@ -2,7 +2,7 @@
 
 AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集竖线。能建表、能从 Hacker News 和量子位抓数据入库（幂等去重）、能渲染首页，配一条 CI。事件聚类和打分还没写，这是故意的——先把地基验证通过。
+当前阶段：骨架 + 采集 + 事件聚类。能建表、从 Hacker News 和量子位抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道。重要度公式还是 v0，里程碑规则、个性化推送都还没写。
 
 ## 快速开始
 
@@ -14,13 +14,18 @@ docker compose up -d db       # 起 MySQL 8.4，第一次会拉镜像
 uv sync                       # 建 .venv 并装依赖
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
-uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑
+uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件
+uv run python manage.py cluster_events    # 单独重跑聚类（加 --rebuild 清空重算）
 uv run python manage.py runserver
 ```
 
 然后打开 http://127.0.0.1:8000/ 看首页，http://127.0.0.1:8000/admin/ 看后台。
 
 抓取是幂等的：同一篇文章抓十次，库里也只有一行（去重键是 url 的 sha256，不是 url 本身）。加一个新来源只需要在 ingest/sources/ 下新建一个模块，实现 fetch()，再去 sources/__init__.py 的 ADAPTERS 里登记一行。
+
+入库前 url 会先归一化（统一 https、去掉 www. 和末尾斜杠、丢掉 utm_* 这类跟踪参数），所以同一篇文章被不同渠道转发也只会留一行。
+
+聚类是 v0 的笨办法：标题切成 token（中文按字二元组），算 Jaccard 相似度，72 小时窗口内相似度 ≥ 0.45 就归到同一个事件。重要度 = log(1 + 来源权重之和) + 0.5 × log(1 + 独立来源数)。**这两个阈值必须在真实数据上调**，现在是拍的，不是结论。以后换 embedding 时，这套 Jaccard 留着当 baseline，报告里才有可比的数字。
 
 不想启 Docker 时可以先跑测试（自动走 SQLite，仅够冒烟）：
 
@@ -44,13 +49,16 @@ tuluo/
     ids.py           雪花 ID 生成器
     models.py        User / Category / Source / Event / Article / UserInterest
     admin.py         后台注册（人工标注就用这里）
-    views.py         首页
+    normalize.py     URL / 标题归一化，聚类的前置
+    clustering.py    文章聚成事件、算重要度
+    management/commands/cluster_events.py  聚类命令
+    views.py         首页 + 事件详情页
     templates/       页面模板
     static/          本地 CSS，不走 CDN
   ingest/            采集竖线
     sources/         数据源适配器，一个来源一个文件
     pipeline.py      去重入库，幂等
-  tests/             冒烟测试 + 采集幂等测试
+  tests/             冒烟、采集幂等、URL 归一化、聚类与页面测试
   docs/
     adr/             架构决策记录，改主意前先读
     contract.md      接口契约，三个人对齐格式就靠它
