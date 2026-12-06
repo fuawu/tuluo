@@ -187,7 +187,7 @@ def cluster_articles(
     vectors = _vectors_by_article_id() if method == "embedding" else {}
 
     pending = list(
-        Article.objects.filter(event__isnull=True)
+        Article.objects.filter(event__isnull=True, cluster_skip=False)
         .select_related("source")
         .order_by("published_at", "id")
     )
@@ -313,7 +313,7 @@ def rebuild(
     只用于本地开发：Event 是派生数据，Article 才是事实。
     """
     method = resolve_method(method)
-    Article.objects.update(event=None)
+    Article.objects.filter(cluster_skip=False).update(event=None)
     Event.objects.all().delete()
     created, attached = cluster_articles(
         threshold=threshold, method=method, linkage=linkage

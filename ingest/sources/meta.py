@@ -4,13 +4,17 @@
 不是抓取逻辑。调整限流不应该改适配器代码。
 
 daily_limit = 0 表示不限。回填历史（backfill）走 ingest_items，不受此限。
-当前策略：中文源 30 条/天，英文源 10 条/天（arXiv 20），HN 20。
+当前策略：中文媒体 30 条/天；英文综合源 10 条/天（arXiv 20，HN 20）；
+权威中文站与官方公司新闻室各 20 / 5 条/天，避免单一来源刷屏。
 目的是压低单一英文聚合源占比，让中文与工科来源有稳定输入。
 """
 
 SOURCE_META: dict[str, dict[str, object]] = {
+    "anthropic": {"lang": "en", "daily_limit": 5},
+    "apple": {"lang": "en", "daily_limit": 5},
     "arxiv": {"lang": "en", "daily_limit": 20},
     "constructiondive": {"lang": "en", "daily_limit": 10},
+    "deepmind": {"lang": "en", "daily_limit": 5},
     "hackernews": {"lang": "en", "daily_limit": 20},
     "ieee-aerospace": {"lang": "en", "daily_limit": 10},
     "ieee-energy": {"lang": "en", "daily_limit": 10},
@@ -21,24 +25,31 @@ SOURCE_META: dict[str, dict[str, object]] = {
     "insideevs": {"lang": "en", "daily_limit": 10},
     "ithome": {"lang": "zh", "daily_limit": 30},
     "leiphone": {"lang": "zh", "daily_limit": 30},
+    "meta": {"lang": "en", "daily_limit": 5},
     "mit-ai": {"lang": "en", "daily_limit": 10},
     "mit-biological": {"lang": "en", "daily_limit": 10},
     "mit-chemical": {"lang": "en", "daily_limit": 10},
     "mit-engineering": {"lang": "en", "daily_limit": 10},
     "mit-materials": {"lang": "en", "daily_limit": 10},
     "mit-mechanical": {"lang": "en", "daily_limit": 10},
+    "msr": {"lang": "en", "daily_limit": 5},
     "mydrivers": {"lang": "zh", "daily_limit": 30},
     "nasa": {"lang": "en", "daily_limit": 10},
+    "nvidia": {"lang": "en", "daily_limit": 5},
     "openai": {"lang": "en", "daily_limit": 10},
     "powermag": {"lang": "en", "daily_limit": 10},
     "qbitai": {"lang": "zh", "daily_limit": 30},
+    "samsung": {"lang": "en", "daily_limit": 5},
     "sciencedaily-ai": {"lang": "en", "daily_limit": 10},
     "sciencedaily-engineering": {"lang": "en", "daily_limit": 10},
     "sciencedaily-materials": {"lang": "en", "daily_limit": 10},
     "sciencedaily-robotics": {"lang": "en", "daily_limit": 10},
     "spacenews": {"lang": "en", "daily_limit": 10},
+    "stdaily": {"lang": "zh", "daily_limit": 20},
     "techcrunch": {"lang": "en", "daily_limit": 10},
     "techxplore": {"lang": "en", "daily_limit": 10},
     "theverge": {"lang": "en", "daily_limit": 10},
     "tmtpost": {"lang": "zh", "daily_limit": 30},
+    "toyota": {"lang": "en", "daily_limit": 5},
+    "xinhua-tech": {"lang": "zh", "daily_limit": 20},
 }

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.utils import timezone
 
@@ -5,6 +7,7 @@ from core.models import Article
 from ingest import pipeline
 from ingest.sources import ADAPTERS, SOURCE_META
 from ingest.sources.base import RawItem
+from ingest.sources.html_list import items_from_html_list
 
 
 class _FakeAdapter:
@@ -102,3 +105,36 @@ def test_ai_filter_ignores_ai_inside_words():
     assert _looks_ai("Why LLMs are bad at math", "")
     # said / email 里也含 ai，但不是 AI 话题
     assert not _looks_ai("She said the email arrived", "")
+
+
+def test_html_list_sorts_candidates_and_takes_limit(monkeypatch):
+    html = """
+    <a href="https://example.com/2026-12/01/a.html">A</a>
+    <a href="https://example.com/2026-12/03/b.html">B</a>
+    <a href="https://example.com/2026-12/02/c.html">C</a>
+    """
+
+    class _Response:
+        encoding = "utf-8"
+
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    monkeypatch.setattr(
+        "ingest.sources.html_list.requests.get",
+        lambda *args, **kwargs: _Response(html),
+    )
+    items = items_from_html_list(
+        "https://example.com/",
+        limit=2,
+        lang="zh",
+        link_re=re.compile(r"/2026-12/\d{2}/[a-z]\.html$"),
+        date_pattern=re.compile(
+            r"/(?P<year>\d{4})-(?P<month>\d{2})/(?P<day>\d{2})/"
+        ),
+        candidate_limit=3,
+    )
+    assert [item.title for item in items] == ["B", "C"]

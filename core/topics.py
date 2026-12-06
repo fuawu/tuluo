@@ -794,6 +794,7 @@ TOPICS: tuple[TopicRule, ...] = (
     TopicRule("tencent", "腾讯", ORG, ("tencent", "腾讯")),
     TopicRule("deepseek", "深度求索", ORG, ("deepseek", "深度求索")),
     TopicRule("apple", "苹果", ORG, ("apple", "苹果")),
+    TopicRule("samsung", "三星", ORG, ("samsung", "三星")),
     TopicRule("tesla", "特斯拉", ORG, ("tesla", "特斯拉")),
     TopicRule("amazon", "亚马逊", ORG, ("amazon", "亚马逊", "aws")),
     TopicRule("xai", "xAI", ORG, ("xai", "x.ai")),
@@ -831,6 +832,9 @@ SOURCE_DOMAINS: dict[str, tuple[str, ...]] = {
     "mit-chemical": ("chemical",),
     "mit-materials": ("materials",),
     "mit-mechanical": ("mechanical",),
+    # AI 实验室官方频道：整站都是 AI，标题不写 AI 也算证据。
+    "anthropic": ("ai",),
+    "deepmind": ("ai",),
     # 行业媒体频道：只接整站只覆盖一个工科方向的源，避免综合媒体被当成专业。
     "constructiondive": ("civil",),
     "insideevs": ("vehicle",),

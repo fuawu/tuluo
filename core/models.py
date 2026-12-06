@@ -217,6 +217,8 @@ class Article(SnowflakeModel):
         db_constraint=False,
         related_name="articles",
     )
+    # 无标签事件被清理后，原始文章保留但不应在下次增量聚类时又变成事件。
+    cluster_skip = models.BooleanField(default=False, db_index=True)
     source = models.ForeignKey(
         Source, on_delete=models.PROTECT, db_constraint=False, related_name="articles"
     )

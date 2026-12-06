@@ -95,3 +95,20 @@ def test_pages_render_event_and_reports(client):
     body = detail.content.decode()
     assert "2 篇报道 / 2 个来源" in body
     assert "https://b.example/2" in body
+
+
+@pytest.mark.django_db
+def test_cluster_articles_skips_purged_articles():
+    now = timezone.now()
+    source = Source.objects.create(
+        slug="purged-source", name="已清理来源", kind="media", weight=0.7
+    )
+    Article.objects.create(
+        source=source,
+        url="https://purged.example/1",
+        title="这条内容已经被清理",
+        published_at=now,
+        cluster_skip=True,
+    )
+
+    assert cluster_articles() == (0, 0)
