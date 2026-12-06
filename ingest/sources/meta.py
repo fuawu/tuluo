@@ -13,6 +13,7 @@ SOURCE_META: dict[str, dict[str, object]] = {
     "constructiondive": {"lang": "en", "daily_limit": 10},
     "hackernews": {"lang": "en", "daily_limit": 20},
     "ieee-spectrum": {"lang": "en", "daily_limit": 10},
+    "ifanr": {"lang": "zh", "daily_limit": 30},
     "insideevs": {"lang": "en", "daily_limit": 10},
     "ithome": {"lang": "zh", "daily_limit": 30},
     "leiphone": {"lang": "zh", "daily_limit": 30},
