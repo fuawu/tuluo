@@ -1,7 +1,10 @@
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -9,7 +12,16 @@ from django.views.decorators.http import require_POST
 
 from . import recommend
 from .forms import SignupForm
-from .models import Bookmark, Event, EventView, MilestoneState, Topic, UserInterest
+from .models import (
+    Article,
+    Bookmark,
+    Event,
+    EventView,
+    MilestoneState,
+    Source,
+    Topic,
+    UserInterest,
+)
 from .topics import KIND_LABELS
 
 # 首页一次取多少条。刻意不用 Paginator：OFFSET 分页在分片下会退化成
@@ -19,6 +31,13 @@ HOME_LIMIT = 20
 
 # 搜索和收藏列表一次最多返回多少条。没有游标分页，超出的部分靠用户加更具体的关键词。
 LIST_LIMIT = 50
+
+# 今日简报：过去 24 小时、最多列 10 条，其中前 3 条作为重点解读。
+BRIEFING_HOURS = 24
+BRIEFING_LEAD_LIMIT = 3
+BRIEFING_LIMIT = 10
+# 简报窗口按北京时间展示；查询和存储仍然用 UTC。
+BRIEFING_TZ = ZoneInfo("Asia/Shanghai")
 
 
 def _with_counts(queryset):
@@ -60,6 +79,64 @@ def home(request):
         request,
         "core/home.html",
         {"events": base[:HOME_LIMIT], "personalized": False},
+    )
+
+
+def briefing(request):
+    """今日简报：过去 24 小时的事件概览和按重要度排序的阅读列表。
+
+    只算至少有一篇新闻的事件；社区帖不进简报。排序用现成的 salience
+    （来源权重 + 独立原发域名），不额外生成“为什么值得关注”的编辑判断。
+    窗口按北京时间展示，数据仍按 UTC 查询和存储。
+    """
+    now = timezone.now()
+    since = now - timedelta(hours=BRIEFING_HOURS)
+    base = _with_counts(
+        Event.objects.filter(first_seen_at__gte=since, first_seen_at__lte=now)
+    ).filter(article_count__gt=0)
+    total = base.count()
+    events = list(
+        base.prefetch_related(
+            "topics",
+            Prefetch(
+                "articles",
+                queryset=Article.objects.filter(is_community=False)
+                .select_related("source")
+                .order_by("-published_at"),
+                to_attr="briefing_articles",
+            ),
+        ).order_by("-salience", "-first_seen_at")[:BRIEFING_LIMIT]
+    )
+
+    local_start = since.astimezone(BRIEFING_TZ)
+    local_end = now.astimezone(BRIEFING_TZ)
+    active_sources = Source.objects.filter(active=True).count()
+    healthy_sources = (
+        Source.objects.filter(active=True).exclude(last_status="failed").count()
+    )
+    failed_sources = Source.objects.filter(active=True, last_status="failed").count()
+
+    return render(
+        request,
+        "core/briefing.html",
+        {
+            "events": events,
+            "lead_events": events[:BRIEFING_LEAD_LIMIT],
+            "more_events": events[BRIEFING_LEAD_LIMIT:],
+            "lead_count": min(len(events), BRIEFING_LEAD_LIMIT),
+            "shown_count": len(events),
+            "has_more": total > len(events),
+            "total": total,
+            "active_sources": active_sources,
+            "healthy_sources": healthy_sources,
+            "failed_sources": failed_sources,
+            "window_label": (
+                f"{local_start:%m-%d %H:%M} – {local_end:%m-%d %H:%M}（北京时间）"
+            ),
+            "briefing_date": (
+                f"{local_end.year}年{local_end.month}月{local_end.day}日"
+            ),
+        },
     )
 
 

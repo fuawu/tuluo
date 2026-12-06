@@ -1,0 +1,47 @@
+<li class="brief-card{% if compact %} brief-card--compact{% endif %}">
+  <div class="brief-card-top">
+    <span class="brief-rank">{{ rank|stringformat:"02d" }}</span>
+    <div class="brief-kicker">
+      {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
+      {% if e.milestone_state == "confirmed" %}
+        <span class="mile">里程碑</span>
+      {% elif e.milestone_state == "candidate" %}
+        <span class="mile cand">候选</span>
+      {% endif %}
+    </div>
+    <time class="brief-time">{{ e.first_seen_at|date:"m-d H:i" }} UTC</time>
+  </div>
+
+  <h3><a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a></h3>
+  {% if e.summary %}
+    <p class="brief-summary">{{ e.summary|truncatechars:220 }}</p>
+  {% else %}
+    <p class="brief-summary brief-muted">暂无摘要，点开事件看全部报道。</p>
+  {% endif %}
+
+  <div class="brief-meta">
+    <span>{{ e.article_count }} 篇报道</span>
+    <span>{{ e.source_count }} 个原发域名</span>
+    <span>重要度 {{ e.salience|floatformat:2 }}</span>
+  </div>
+
+  <div class="brief-links">
+    <span class="brief-label">原文</span>
+    {% for article in e.briefing_articles|slice:":3" %}
+      <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.publisher_label }}<span class="brief-arrow">↗</span></a>
+    {% empty %}
+      <span class="brief-muted">暂无外链</span>
+    {% endfor %}
+    {% if e.briefing_articles|length > 3 %}
+      <a class="brief-more" href="{% url 'core:event_detail' e.pk %}">全部 {{ e.article_count }} 篇 →</a>
+    {% endif %}
+  </div>
+
+  <div class="brief-tags">
+    {% for t in e.topics.all %}
+      <span class="topic topic-{{ t.kind }}">{{ t.name }}</span>
+    {% empty %}
+      <span class="brief-muted">未打标签</span>
+    {% endfor %}
+  </div>
+</li>

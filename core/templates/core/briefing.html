@@ -1,0 +1,67 @@
+{% extends "core/base.html" %}
+
+{% block title %}今日简报 · 图洛{% endblock %}
+
+{% block content %}
+<div class="briefing-page">
+  <header class="briefing-hero">
+    <p class="briefing-eyebrow">图洛 · 每日事件简报</p>
+    <h1>今天有 {{ total }} 件事{% if has_more %}，<span class="briefing-h1-tail">先看这 {{ shown_count }} 件</span>{% endif %}</h1>
+    <p class="briefing-window">{{ briefing_date }} · 过去 24 小时 {{ window_label }}</p>
+    <div class="briefing-stats">
+      <div class="briefing-stat">
+        <strong>{{ total }}</strong>
+        <span>本期事件</span>
+      </div>
+      <div class="briefing-stat">
+        <strong>{{ lead_count }}</strong>
+        <span>重点解读</span>
+      </div>
+      <div class="briefing-stat">
+        <strong>{{ healthy_sources }}<small>/{{ active_sources }}</small></strong>
+        <span>来源正常</span>
+      </div>
+    </div>
+    {% if failed_sources %}
+      <p class="briefing-alert">有 {{ failed_sources }} 个来源最近一次抓取失败，未计入“来源正常”。</p>
+    {% endif %}
+  </header>
+
+  <section class="briefing-section">
+    <div class="briefing-heading">
+      <h2>重点解读</h2>
+      <span>按重要度排序</span>
+    </div>
+    {% if lead_events %}
+      <ol class="briefing-list">
+        {% for e in lead_events %}
+          {% include "core/_brief_event.html" with e=e rank=forloop.counter %}
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="briefing-empty">过去 24 小时还没有可展示的事件。等下一轮抓取和聚类完成后再来看。</p>
+    {% endif %}
+  </section>
+
+  {% if more_events %}
+    <section class="briefing-section">
+      <div class="briefing-heading">
+        <h2>更多动态</h2>
+        <span>其余按重要度排序</span>
+      </div>
+      <ol class="briefing-list briefing-list--compact">
+        {% for e in more_events %}
+          {% include "core/_brief_event.html" with e=e rank=forloop.counter|add:lead_count compact=1 %}
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+
+  {% if events %}
+    <p class="briefing-note">
+      简报只列重要度最高的 {{ shown_count }} 条{% if has_more %}，共 {{ total }} 条事件{% endif %}；
+      完整事件流在<a href="{% url 'core:home' %}">首页</a>。
+    </p>
+  {% endif %}
+</div>
+{% endblock %}
