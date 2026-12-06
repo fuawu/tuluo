@@ -51,7 +51,12 @@ def _event(
 def test_event_word_matches_chinese_and_english():
     assert milestones.has_event_word("OpenAI 发布 GPT-6")
     assert milestones.has_event_word("Anthropic launches Claude 5")
+    assert milestones.has_event_word("Nvidia CEO resigns")
+    assert milestones.has_event_word("California sues OpenAI")
+    assert milestones.has_event_word("United Airlines bans AI bots")
+    assert milestones.has_event_word("United Airlines Is Banning AI Bots")
     assert not milestones.has_event_word("英伟达财报超预期")
+    assert not milestones.has_event_word("A bank issues a report")
 
 
 def test_daily_quota_has_a_floor():
@@ -78,6 +83,77 @@ def test_mark_candidates_only_takes_top_and_needs_event_word(category, source):
     # 已知假阳性：'发布会推迟' 也含 '发布'，规则会把它当候选。
     # 这是故意的取舍——宁可多一个候选，也不漏掉真发布，靠 7 天追认兜底。
     assert "发布会推迟了" in titles
+
+
+@pytest.mark.django_db
+def test_multi_source_event_can_enter_outside_quota(
+    category, source, other_source
+):
+    now = timezone.now()
+    for index in range(4):
+        _event(category, source, f"日常新闻 {index}", now, salience=10.0 - index)
+    event = _event(
+        category,
+        source,
+        "Nvidia CEO resigns after board vote",
+        now,
+        salience=1.0,
+    )
+    Article.objects.create(
+        source=other_source,
+        event=event,
+        url="https://e.example/nvidia-second",
+        title="Nvidia brings back Jensen Huang",
+        published_at=now,
+    )
+
+    picked = milestones.mark_candidates(day=now.date())
+
+    assert picked == [event]
+
+
+@pytest.mark.django_db
+def test_multi_source_gossip_without_event_word_is_not_candidate(
+    category, source, other_source
+):
+    now = timezone.now()
+    event = _event(
+        category,
+        source,
+        "Jensen Huang accused of having another affair",
+        now,
+    )
+    Article.objects.create(
+        source=other_source,
+        event=event,
+        url="https://e.example/gossip-second",
+        title="Jensen Huang affair reported again",
+        published_at=now,
+    )
+
+    picked = milestones.mark_candidates(day=now.date())
+
+    assert picked == []
+
+
+@pytest.mark.django_db
+def test_two_sources_within_24_hours_confirm(category, source, other_source):
+    old = timezone.now() - timedelta(days=8)
+    event = _event(
+        category,
+        source,
+        "Google gives Gemini the ability to use your Mac",
+        old,
+        follow_up_hours=2,
+        follow_up_source=other_source,
+    )
+    event.milestone_state = MilestoneState.CANDIDATE
+    event.save(update_fields=["milestone_state"])
+
+    confirmed, demoted = milestones.confirm_old()
+
+    assert event in confirmed
+    assert demoted == []
 
 
 @pytest.mark.django_db
