@@ -1,4 +1,5 @@
 import re
+from datetime import UTC, datetime
 
 import pytest
 from django.utils import timezone
@@ -138,3 +139,55 @@ def test_html_list_sorts_candidates_and_takes_limit(monkeypatch):
         candidate_limit=3,
     )
     assert [item.title for item in items] == ["B", "C"]
+
+
+def test_miit_keeps_only_engineering_titles():
+    from ingest.sources.miit import _LINK_RE, _TITLE_RE
+
+    assert _LINK_RE.search("/jgsj/kjs/jscx/bzgf/art/2026/art_abc123.html")
+    assert not _LINK_RE.search("/jgsj/kjs/gzdt/index.html")
+    assert _TITLE_RE.search("人形机器人电气安全要求")
+    assert not _TITLE_RE.search("科技成果赋智企业深度行")
+    assert not _TITLE_RE.search("行业标准制修订项目计划")
+
+
+def test_html_list_filters_titles_before_fetching_detail_dates(monkeypatch):
+    index_html = """
+    <a href="/detail/1">AI 芯片新进展</a>
+    <a href="/detail/2">体育比赛结果</a>
+    """
+    detail_html = '<meta name="PubDate" content="2026-12-05 22:33">'
+
+    class _Response:
+        encoding = "utf-8"
+
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        if url.endswith("index.html"):
+            return _Response(index_html)
+        return _Response(detail_html)
+
+    monkeypatch.setattr("ingest.sources.html_list.requests.get", fake_get)
+    items = items_from_html_list(
+        "https://example.com/index.html",
+        limit=5,
+        lang="zh",
+        link_re=re.compile(r"/detail/\d+$"),
+        title_re=re.compile("AI"),
+        detail_date_pattern=re.compile(
+            r'(?P<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2})'
+        ),
+        detail_tz_offset_hours=8,
+        candidate_limit=5,
+    )
+    assert [item.title for item in items] == ["AI 芯片新进展"]
+    assert items[0].published_at == datetime(2026, 12, 5, 14, 33, tzinfo=UTC)
+    assert len(calls) == 2

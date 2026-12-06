@@ -63,7 +63,11 @@ def _published_from_url(
 
 
 def _published_from_detail(
-    url: str, pattern: re.Pattern[str], timeout: int, encoding: str
+    url: str,
+    pattern: re.Pattern[str],
+    timeout: int,
+    encoding: str,
+    tz_offset_hours: int = 0,
 ) -> datetime | None:
     try:
         response = requests.get(url, headers=_HEADERS, timeout=(8, timeout))
@@ -80,7 +84,7 @@ def _published_from_detail(
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
+        parsed = parsed.replace(tzinfo=timezone(timedelta(hours=tz_offset_hours)))
     return parsed.astimezone(UTC)
 
 
@@ -91,9 +95,11 @@ def items_from_html_list(
     lang: str,
     link_re: re.Pattern[str],
     exclude_re: re.Pattern[str] | None = None,
+    title_re: re.Pattern[str] | None = None,
     date_pattern: re.Pattern[str] | None = None,
     detail_date_pattern: re.Pattern[str] | None = None,
     tz_offset_hours: int = 8,
+    detail_tz_offset_hours: int = 0,
     timeout: int = 20,
     encoding: str = "utf-8",
     candidate_limit: int | None = None,
@@ -121,6 +127,8 @@ def items_from_html_list(
             continue
         if exclude_re is not None and exclude_re.search(absolute):
             continue
+        if title_re is not None and not title_re.search(title):
+            continue
         if absolute in seen:
             continue
         seen.add(absolute)
@@ -137,7 +145,13 @@ def items_from_html_list(
         if date_pattern is not None:
             published = _published_from_url(url, date_pattern, tz_offset_hours)
         if published is None and detail_date_pattern is not None:
-            published = _published_from_detail(url, detail_date_pattern, timeout, encoding)
+            published = _published_from_detail(
+                url,
+                detail_date_pattern,
+                timeout,
+                encoding,
+                detail_tz_offset_hours,
+            )
         items.append(
             RawItem(
                 url=url,

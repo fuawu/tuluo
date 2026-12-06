@@ -13,6 +13,7 @@ SOURCE_META: dict[str, dict[str, object]] = {
     "anthropic": {"lang": "en", "daily_limit": 5},
     "apple": {"lang": "en", "daily_limit": 5},
     "arxiv": {"lang": "en", "daily_limit": 20},
+    "chinastarmarket": {"lang": "zh", "daily_limit": 20},
     "constructiondive": {"lang": "en", "daily_limit": 10},
     "deepmind": {"lang": "en", "daily_limit": 5},
     "hackernews": {"lang": "en", "daily_limit": 20},
@@ -26,6 +27,7 @@ SOURCE_META: dict[str, dict[str, object]] = {
     "ithome": {"lang": "zh", "daily_limit": 30},
     "leiphone": {"lang": "zh", "daily_limit": 30},
     "meta": {"lang": "en", "daily_limit": 5},
+    "miit": {"lang": "zh", "daily_limit": 10},
     "mit-ai": {"lang": "en", "daily_limit": 10},
     "mit-biological": {"lang": "en", "daily_limit": 10},
     "mit-chemical": {"lang": "en", "daily_limit": 10},
@@ -51,5 +53,6 @@ SOURCE_META: dict[str, dict[str, object]] = {
     "theverge": {"lang": "en", "daily_limit": 10},
     "tmtpost": {"lang": "zh", "daily_limit": 30},
     "toyota": {"lang": "en", "daily_limit": 5},
+    "woshipm": {"lang": "zh", "daily_limit": 15},
     "xinhua-tech": {"lang": "zh", "daily_limit": 20},
 }

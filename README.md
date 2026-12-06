@@ -2,7 +2,7 @@
 
 AI 与工科领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类（默认向量 0.83，成员链接 + 二次合并）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 多维事件标签（AI + 18 个工科专业；安全、农业、交通运输暂不做）+ 安全基线测试。能建表、从 42 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选专业兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
+当前阶段：骨架 + 采集 + 事件聚类（默认向量 0.83，成员链接 + 二次合并）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 多维事件标签（AI + 18 个工科专业；安全、农业、交通运输暂不做）+ 安全基线测试。能建表、从 45 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选专业兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
 
 ## 快速开始
 
@@ -57,7 +57,7 @@ uv run python manage.py runserver
 
 重要度 = log(1 + 来源权重之和) + 0.5 × log(1 + 独立来源数)。
 
-**必须诚实的三点**：①这批语料 76.1% 是 Hacker News，英文标题本来就长得像，字面基线 1.49%（2680 篇）到向量 3.00%（2963 篇时的实测）仍不算高；②跨语言合并在主聚类中仍是 0——bge-small-zh 是中文模型，同一件事的中英文标题余弦约 0.36（不相关的约 0.22），够不到 0.83；换 e5-base 的全量 A 方案被实测否决，手动 B-strict 只合 2 组、召回 16.7%，不能当主聚类；③换模型、换语料都要重新标阈值，0.83 只对当前模型和这批数据成立。
+**必须诚实的三点**：①这批语料 74.9% 是 Hacker News，英文标题本来就长得像，字面基线 1.49%（2680 篇）到向量 3.00%（2963 篇时的实测）仍不算高；②跨语言合并在主聚类中仍是 0——bge-small-zh 是中文模型，同一件事的中英文标题余弦约 0.36（不相关的约 0.22），够不到 0.83；换 e5-base 的全量 A 方案被实测否决，手动 B-strict 只合 2 组、召回 16.7%，不能当主聚类；③换模型、换语料都要重新标阈值，0.83 只对当前模型和这批数据成立。
 
 ## 聚类评估：合并率不等于正确率
 
@@ -100,7 +100,7 @@ uv run python manage.py evaluate_clustering --mode score --labels local/labels_l
 DB_ENGINE=sqlite uv run pytest
 ```
 
-## 数据源（42 个：34 个英文 + 8 个中文）
+## 数据源（45 个：34 个英文 + 11 个中文）
 
 | slug | 来源 | 类型 | 权重 | 怎么接的 |
 |---|---|---|---|---|
@@ -121,6 +121,7 @@ DB_ENGINE=sqlite uv run pytest
 | mit-chemical | MIT News Chemical Engineering | official | 0.8 | 频道 RSS；频道本身作为“化工”证据 |
 | mit-biological | MIT News Biological Engineering | official | 0.8 | 频道 RSS；频道本身作为“生物医学”证据 |
 | nasa | NASA | official | 0.8 | 官方 RSS；频道本身作为“航空航天”证据 |
+| miit | 工业和信息化部 | official | 0.8 | HTML 列表（科技司），按标题只保留 AI/工科相关，中文 |
 | ieee-spectrum | IEEE Spectrum AI | media | 0.7 | 频道 RSS |
 | ieee-robotics | IEEE Spectrum Robotics | media | 0.7 | 频道 RSS；频道本身作为“机器人”证据 |
 | ieee-energy | IEEE Spectrum Energy | media | 0.7 | 频道 RSS；频道本身作为“能源”证据 |
@@ -135,6 +136,8 @@ DB_ENGINE=sqlite uv run pytest
 | ithome | IT之家 | media | 0.7 | 全站 RSS，中文 |
 | leiphone | 雷峰网 | media | 0.7 | 全站 RSS，中文 |
 | tmtpost | 钛媒体 | media | 0.7 | 全站 RSS，中文 |
+| woshipm | 人人都是产品经理 | media | 0.5 | 全站 RSS，中文；产品/商业补充 |
+| chinastarmarket | 科创板日报 | media | 0.7 | HTML 列表（无 RSS），详情页取日期，中文；硬科技融资/产业 |
 | stdaily | 科技日报 | media | 0.8 | HTML 列表（无可用 RSS），日期从文章 URL 取，中文 |
 | xinhua-tech | 新华网科技 | media | 0.8 | HTML 列表（无可用 RSS），日期从文章 URL 取，中文 |
 | insideevs | InsideEVs | media | 0.7 | 全站 RSS；频道本身作为“车辆工程”证据 |
@@ -149,7 +152,7 @@ DB_ENGINE=sqlite uv run pytest
 
 十七个专业频道的 slug 同时是专业证据：四个 MIT 学科频道（机械、材料、化工、生物医学）、四个单专业媒体（InsideEVs 车辆、Construction Dive 土木、POWER Magazine 电气、SpaceNews 航空航天）、四个 IEEE 工程频道（机器人、能源、航空航天、半导体）、两个 ScienceDaily 频道（机器人、材料）、NASA（航空航天），以及两个 AI 官方源（Anthropic、Google DeepMind）。即使标题没写“机械”，只要发在 MIT 机械频道，也会补上 mechanical 标签；综合科技媒体不享受这个待遇，否则 AI 会盖到所有专业上。
 
-来源的语言与每日上限集中在 `ingest/sources/meta.py`，不写进适配器：中文源 20~30 条/天，英文源 5~10 条/天（arXiv 与 Hacker News 各 20）。`Source` 表另存 `lang`、`daily_limit`、`last_status`、`last_fetched_at`、`last_error`。看完一次抓取后的来源结构用：
+来源的语言与每日上限集中在 `ingest/sources/meta.py`，不写进适配器：中文源 10~30 条/天，英文源 5~10 条/天（arXiv 与 Hacker News 各 20）。`Source` 表另存 `lang`、`daily_limit`、`last_status`、`last_fetched_at`、`last_error`。看完一次抓取后的来源结构用：
 
 ```bash
 uv run python manage.py source_report   # 各源条数/占比/语言/上限/上次状态
@@ -158,9 +161,9 @@ uv run python manage.py sync_sources    # 把 meta.py 的语言和上限同步�
 
 `daily_limit` 只限制每日新增，不影响 `backfill` 回放历史；抓取失败会写进 `last_error`，下一次成功再覆盖。
 
-试过但没接的：36氪 /feed 返回 HTML 而不是 RSS；虎嗅与澎湃的 RSS 从本机连不上（SSL/连接异常）；机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上；MIT 的 civil-and-environmental-engineering、electrical-engineering-and-computer-science、aeronautics-and-astronautics、nuclear-science-and-engineering、industrial-and-systems-engineering 这几个频道都返回 404；Autoblog、ENR、New Civil Engineer 返回 403；GreenCarCongress 连不通。加新源只需要在本目录实现 fetch() 并登记一行。
+试过但没接的：36氪 /feed 返回 HTML 而不是 RSS；虎嗅与澎湃的 RSS 从本机连不上（SSL/连接异常）；机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上；MIT 的 civil-and-environmental-engineering、electrical-engineering-and-computer-science、aeronautics-and-astronautics、nuclear-science-and-engineering、industrial-and-systems-engineering 这几个频道都返回 404；Autoblog、ENR、New Civil Engineer 返回 403；GreenCarCongress 连不通；路透社没有公开 RSS（页面 401）；中国新闻网科技 RSS 返回空、HTML 页 403；IT时代网从本机连不上。加新源只需要在本目录实现 fetch() 并登记一行。
 
-**已知短板（2026-12-06 清理后实测）**：3143 篇里 Hacker News 仍占 2393 篇（76.1%），TechCrunch 266 篇（8.5%）；中文 141 篇（4.5%）。本轮 10 个工程/公司/中文源进了 80 篇，单次补源没有改变历史存量，要判断结构变化必须连续抓几天再看 `source_report`。当前 2251 个事件、3067 个标签，全部事件都有标签——这是清理后的口径：本轮删除了 747 个存量无标签事件和新源产生的 39 个无标签事件，802 篇文章保留但标了 `cluster_skip`，不再参与聚类。domain 2463（AI 2024、工科 439）、event 156、region 76、org 372；已经贴标签的事件里没带 AI 的有 159 个。里程碑要求"24 小时后有新来源跟进"，这样的语料结构仍然喂不饱它；下一步是补中文历史归档和更多中文/工程源，不是放宽关键词。
+**已知短板（2026-12-06 接入三个中文源后实测）**：3196 篇里 Hacker News 仍占 2393 篇（74.9%），TechCrunch 266 篇（8.3%）；中文 194 篇（6.1%）。本轮 3 个中文源进了 53 篇（人人 15、科创板 20、工信部 18），单次补源没有改变历史存量，要判断结构变化必须连续抓几天再看 `source_report`。当前 2275 个事件、3100 个标签，全部事件都有标签——这是清理后的口径：累计删除 814 个无标签事件（747 存量 + 39 首轮 + 28 本轮），831 篇文章保留但标了 `cluster_skip`，不再参与聚类。domain 2491（AI 2041、工科 450）、event 161、region 76、org 372；已经贴标签的事件里没带 AI 的有 234 个。里程碑要求"24 小时后有新来源跟进"，这样的语料结构仍然喂不饱它；下一步是补中文历史归档和更多中文/工程源，不是放宽关键词。
 
 ### 清理无标签事件
 
@@ -221,9 +224,9 @@ uv run python manage.py classify_topics
 
 **domain 是硬闸门**：一个事件没有命中任何专业证据，就一个标签都不贴，而不是贴“产品/美国/OpenAI”。本站只收 AI 与工科相关内容；连专业都判断不出来的，大概率是站外噪声。
 
-清理无标签事件后，当前 2251 个事件打出 3067 个标签，**2251 个事件至少有一个标签（100%）**；专业领域 2463、事件类型 156、地区 76、组织 372。专业领域里 AI 2024，其余工科合计 439；已经贴上标签的事件里没带 AI 的有 159 个。机械 20、电气 17、电子信息 80、通信 4、自动化 8、计算机 29、土木 20、化工 14、材料 33、航空航天 43、能源 25、生物医学 36、环境 4、工业 9、机器人 65、车辆 26、船舶 4、矿业 2。安全、农业、交通运输暂不纳入词表，所以没有计数。
+清理无标签事件后，当前 2275 个事件打出 3100 个标签，**2275 个事件至少有一个标签（100%）**；专业领域 2491、事件类型 161、地区 76、组织 372。专业领域里 AI 2041，其余工科合计 450；已经贴上标签的事件里没带 AI 的有 234 个。机械 20、电气 18、电子信息 83、通信 5、自动化 9、计算机 29、土木 20、化工 14、材料 33、航空航天 43、能源 25、生物医学 38、环境 4、工业 9、机器人 68、车辆 26、船舶 4、矿业 2。安全、农业、交通运输暂不纳入词表，所以没有计数。
 
-宁可漏也不误标——不把 `pen and paper` 标成“研究与论文”、把 `crash prediction` 标成“事故”、把 `SpaceX launch` 标成“产品发布”。多义词 `paper`、`crash`、`launch` 已从关键词里删掉；`incident-response` 工具也不再算事故。没有专业证据的事件不再留在库里，所以清理后的 100% 是分母被缩小，不是规则突然变准；规则的真实覆盖率看清理前的 74.8%，以及以后新增事件的无标签率。
+宁可漏也不误标——不把 `pen and paper` 标成“研究与论文”、把 `crash prediction` 标成“事故”、把 `SpaceX launch` 标成“产品发布”。多义词 `paper`、`crash`、`launch` 已从关键词里删掉；`incident-response` 工具也不再算事故。没有专业证据的事件不再留在库里，所以清理后的 100% 是分母被缩小，不是规则突然变准；规则的真实覆盖率看每轮清理前的比例，以及以后新增事件的无标签率。
 
 **规则标签的天花板**：它读不懂反讽、否定和上下文。等人工标注攒够，再拿现在的规则结果当 baseline，比较 embedding 分类或小模型；没有 baseline 的“上模型”不算实验。
 

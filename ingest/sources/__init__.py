@@ -9,6 +9,7 @@ from . import (
     anthropic,
     apple,
     arxiv,
+    chinastarmarket,
     constructiondive,
     deepmind,
     hackernews,
@@ -22,6 +23,7 @@ from . import (
     ithome,
     leiphone,
     meta_ai,
+    miit,
     mit_ai,
     mit_biological,
     mit_chemical,
@@ -47,6 +49,7 @@ from . import (
     theverge,
     tmtpost,
     toyota,
+    woshipm,
     xinhua_tech,
 )
 from .base import RawItem
@@ -56,6 +59,7 @@ ADAPTERS = {
     anthropic.SLUG: anthropic,
     apple.SLUG: apple,
     arxiv.SLUG: arxiv,
+    chinastarmarket.SLUG: chinastarmarket,
     constructiondive.SLUG: constructiondive,
     deepmind.SLUG: deepmind,
     hackernews.SLUG: hackernews,
@@ -69,6 +73,7 @@ ADAPTERS = {
     ithome.SLUG: ithome,
     leiphone.SLUG: leiphone,
     meta_ai.SLUG: meta_ai,
+    miit.SLUG: miit,
     mit_ai.SLUG: mit_ai,
     mit_biological.SLUG: mit_biological,
     mit_chemical.SLUG: mit_chemical,
@@ -94,6 +99,7 @@ ADAPTERS = {
     theverge.SLUG: theverge,
     tmtpost.SLUG: tmtpost,
     toyota.SLUG: toyota,
+    woshipm.SLUG: woshipm,
     xinhua_tech.SLUG: xinhua_tech,
 }
 
