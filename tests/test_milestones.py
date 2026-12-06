@@ -38,10 +38,12 @@ def _event(
         published_at=when,
     )
     if follow_up_hours:
+        follow_source = follow_up_source or source
+        follow_domain = "f.example" if follow_source.pk != source.pk else "e.example"
         Article.objects.create(
-            source=follow_up_source or source,
+            source=follow_source,
             event=event,
-            url=f"https://e.example/{title}-follow",
+            url=f"https://{follow_domain}/{title}-follow",
             title=f"{title} 后续",
             published_at=when + timedelta(hours=follow_up_hours),
         )
@@ -102,7 +104,7 @@ def test_multi_source_event_can_enter_outside_quota(
     Article.objects.create(
         source=other_source,
         event=event,
-        url="https://e.example/nvidia-second",
+        url="https://other.example/nvidia-second",
         title="Nvidia brings back Jensen Huang",
         published_at=now,
     )
@@ -126,7 +128,7 @@ def test_multi_source_gossip_without_event_word_is_not_candidate(
     Article.objects.create(
         source=other_source,
         event=event,
-        url="https://e.example/gossip-second",
+        url="https://other.example/gossip-second",
         title="Jensen Huang affair reported again",
         published_at=now,
     )
@@ -134,6 +136,33 @@ def test_multi_source_gossip_without_event_word_is_not_candidate(
     picked = milestones.mark_candidates(day=now.date())
 
     assert picked == []
+
+
+@pytest.mark.django_db
+def test_community_only_event_is_not_candidate(category):
+    now = timezone.now()
+    hn = Source.objects.create(
+        slug="hackernews", name="Hacker News", kind="aggregator", weight=0.3
+    )
+    event = Event.objects.create(
+        title="Show HN: OpenAI launches a toy",
+        category=category,
+        first_seen_at=now,
+        salience=99.0,
+    )
+    Article.objects.create(
+        source=hn,
+        event=event,
+        url="https://news.ycombinator.com/item?id=99",
+        title="Show HN: OpenAI launches a toy",
+        published_at=now,
+    )
+
+    picked = milestones.mark_candidates(day=now.date())
+
+    assert picked == []
+    event.refresh_from_db()
+    assert event.milestone_state == MilestoneState.NONE
 
 
 @pytest.mark.django_db

@@ -15,6 +15,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 from .ids import next_id
+from .normalize import is_community_post, publisher_domain
 
 
 class SnowflakeModel(models.Model):
@@ -219,6 +220,10 @@ class Article(SnowflakeModel):
     )
     # 无标签事件被清理后，原始文章保留但不应在下次增量聚类时又变成事件。
     cluster_skip = models.BooleanField(default=False, db_index=True)
+    # 原发域名：聚合源（HN）只提供入口，真正写文章的是这个域名。
+    publisher_domain = models.CharField(max_length=255, blank=True, db_index=True)
+    # 社区讨论（Show HN / Ask HN / Tell HN / 无外链讨论页）保留但不进新闻统计。
+    is_community = models.BooleanField(default=False, db_index=True)
     source = models.ForeignKey(
         Source, on_delete=models.PROTECT, db_constraint=False, related_name="articles"
     )
@@ -249,7 +254,25 @@ class Article(SnowflakeModel):
     def save(self, *args, **kwargs):
         if not self.url_hash:
             self.url_hash = hashlib.sha256(self.url.encode("utf-8")).hexdigest()
+        if not self.publisher_domain:
+            self.publisher_domain = publisher_domain(self.url)
+        if self._state.adding and self.source_id:
+            try:
+                source_slug = self.source.slug
+            except Source.DoesNotExist:
+                source_slug = ""
+            self.is_community = is_community_post(self.title, self.url, source_slug)
         super().save(*args, **kwargs)
+
+    @property
+    def publisher_label(self) -> str:
+        """列表里显示的"渠道 · 原发域名"，例如 via HN · nytimes.com。"""
+        if self.source.kind == Source.KIND_AGGREGATOR:
+            channel = "HN" if self.source.slug == "hackernews" else self.source.name
+            if self.publisher_domain:
+                return f"via {channel} · {self.publisher_domain}"
+            return f"via {channel}"
+        return self.source.name
 
     def __str__(self):
         return self.title[:60]

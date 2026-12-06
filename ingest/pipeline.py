@@ -14,7 +14,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from core.models import Article, Source
-from core.normalize import normalize_url
+from core.normalize import is_community_post, normalize_url, publisher_domain
 
 from .sources import ADAPTERS, SOURCE_META
 from .sources.meta import DEFAULT_INTERVAL_MINUTES, KIND_INTERVAL_MINUTES
@@ -106,6 +106,10 @@ def ingest_items(slug: str, items: list) -> tuple[int, int]:
                 "excerpt": item.excerpt,
                 "published_at": item.published_at,
                 "lang": item.lang,
+                "publisher_domain": publisher_domain(item.url),
+                "is_community": is_community_post(
+                    item.title, item.url, source.slug
+                ),
             },
         )
         if was_created:

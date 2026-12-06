@@ -60,8 +60,15 @@ class EventAdmin(admin.ModelAdmin):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
-    list_display = ("title", "source", "event", "published_at")
-    list_filter = ("source", "lang")
+    list_display = (
+        "title",
+        "source",
+        "publisher_domain",
+        "is_community",
+        "event",
+        "published_at",
+    )
+    list_filter = ("source", "lang", "is_community")
     search_fields = ("title", "url")
     date_hierarchy = "published_at"
     ordering = ("-published_at",)

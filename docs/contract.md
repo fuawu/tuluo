@@ -54,7 +54,7 @@ HTTP 状态码照常使用：400 参数错、404 不存在、500 服务端异常
 | first_seen_at | string | 首次出现时间 |
 | salience | number | 重要度 0–1 |
 | is_milestone | bool | 是否里程碑 |
-| source_count | int | 独立来源数，可信度展示用 |
+| source_count | int | 非社区原发域名数（按 URL host 去重），可信度展示用 |
 
 ## GET /api/events/{id}
 
@@ -64,7 +64,7 @@ HTTP 状态码照常使用：400 参数错、404 不存在、500 服务端异常
 |---|---|---|
 | articles | array | 相关原始条目，每项含 `title / url / source_name / published_at` |
 
-注意：`url` 是跳转原文的地址，我们**不转载全文**。
+注意：`url` 是跳转原文的地址，我们**不转载全文**。`source_count` 排除社区帖；同一原发域名被 HN / TechCrunch 等渠道同时转发只算一个。事件详情里的 `articles` 每项新增 `publisher_domain`（string，可能为空串）与 `is_community`（bool）。
 
 ## GET /api/me/interests
 

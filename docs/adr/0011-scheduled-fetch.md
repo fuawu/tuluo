@@ -40,7 +40,7 @@
 - `tests/test_ingest.py` 覆盖按 kind 的默认间隔、SOURCE_META 覆盖、成功源等待完整间隔、失败源 15 分钟重试、`capped` 状态，以及 `fetch_news --due` 的跳过与抓取；`tests/test_scheduler.py` 覆盖 `--once` 是否把参数正确交给 `fetch_news`。
 - 同一组测试在 SQLite 和 MySQL 8.4（3310 端口）上通过；全量 `ruff`、`manage.py check`、`makemigrations --check` 通过。
 - 真实单源验证：`run_scheduler --once --source sciencedaily-robotics --limit 2` 返回“新增 0 条，已存在 2 条”，随后因无新文章跳过聚类和标签重算；再跑同一命令输出“未到抓取时间，跳过”。SQLite 与 MySQL 各验证一次。
-- 当前 `source_report`：45 个来源按类型为 aggregator 5 / media 22 / official 18，健康状态 ok 27 / failed 0 / capped 0 / never 18；告警为 HN 占 74.9%、中文 6.1%、18 个源没有增量抓取记录。
+- 当前 `source_report`：45 个来源按类型为 aggregator 5 / media 22 / official 18，健康状态 ok 27 / failed 0 / capped 0 / never 18；告警为 HN 渠道占全部文章 74.9%、新闻 69.3%，中文新闻 7.4%，18 个源没有增量抓取记录。
 
 ## 复现
 

@@ -4,7 +4,7 @@
     {% if e.milestone_state == "confirmed" %}<span class="mile">里程碑</span>{% elif e.milestone_state == "candidate" %}<span class="mile cand">候选</span>{% endif %}
     {% for t in e.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}
     <span>重要度 {{ e.salience|floatformat:2 }}</span>
-    <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个来源</span>
+    <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个原发域名</span>
     <time>{{ e.first_seen_at|date:"Y-m-d H:i" }}</time>
   </div>
   <h2><a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a></h2>

@@ -93,7 +93,7 @@ def test_pages_render_event_and_reports(client):
     detail = client.get(f"/events/{first.event_id}/")
     assert detail.status_code == 200
     body = detail.content.decode()
-    assert "2 篇报道 / 2 个来源" in body
+    assert "2 篇报道 / 2 个原发域名" in body
     assert "https://b.example/2" in body
 
 

@@ -10,7 +10,8 @@
       {% for t in event.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}
       <span>{{ event.first_seen_at|date:"Y-m-d H:i" }} UTC 首发</span>
       <span>重要度 {{ event.salience|floatformat:2 }}</span>
-      <span>{{ articles|length }} 篇报道 / {{ source_count }} 个来源</span>
+      <span>{{ articles|length }} 篇报道 / {{ source_count }} 个原发域名</span>
+      {% if community_articles %}<span>另有 {{ community_articles|length }} 条社区讨论</span>{% endif %}
     </div>
     <h1>{{ event.title }}</h1>
     {% if event.summary %}<p class="summary">{{ event.summary }}</p>{% endif %}
@@ -31,7 +32,7 @@
       <li>
         <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
         <div class="event-meta">
-          <span>{{ article.source.name }}</span>
+          <span>{{ article.publisher_label }}</span>
           <span>{{ article.published_at|date:"Y-m-d H:i" }}</span>
         </div>
       </li>
@@ -39,4 +40,19 @@
       <li class="empty">这个事件下还没有文章。</li>
     {% endfor %}
   </ul>
+
+  {% if community_articles %}
+  <h2 class="section-title">社区讨论</h2>
+  <ul class="article-list">
+    {% for article in community_articles %}
+      <li>
+        <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+        <div class="event-meta">
+          <span>{{ article.publisher_label }}</span>
+          <span>{{ article.published_at|date:"Y-m-d H:i" }}</span>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 {% endblock %}

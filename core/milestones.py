@@ -16,7 +16,7 @@ import math
 import re
 from datetime import UTC, date, datetime, time, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from .models import Event, MilestoneState
@@ -126,7 +126,18 @@ def mark_candidates(day: date | None = None, ratio: float = DAILY_TOP_RATIO) -> 
     events = list(
         Event.objects.filter(first_seen_at__gte=start, first_seen_at__lt=end)
         .exclude(milestone_state=MilestoneState.CONFIRMED)
-        .annotate(source_count=Count("articles__source", distinct=True))
+        .annotate(
+            source_count=Count(
+                "articles__publisher_domain",
+                filter=Q(articles__is_community=False)
+                & ~Q(articles__publisher_domain=""),
+                distinct=True,
+            ),
+            news_count=Count(
+                "articles", filter=Q(articles__is_community=False), distinct=True
+            ),
+        )
+        .filter(news_count__gt=0)
         .order_by("-salience", "-first_seen_at")
     )
     if not events:
@@ -152,33 +163,37 @@ def _has_follow_up(event: Event) -> bool:
     """首发 24 小时之后，还有没有"新来源"报道这件事。
 
     只要求"还有文章"是不够的：同一家媒体隔天再发一篇自己的后续，也满足
-    "还有文章"，但那不叫外部印证。这里要求的是"24 小时内没出现过的来源"
-    才算出新报道——这正是设计文档里说的"7 天后仍有新来源"。
+    "还有文章"，但那不叫外部印证。这里要求的是"24 小时内没出现过的原发
+    域名"才算出新报道——这正是设计文档里说的"7 天后仍有新来源"。
 
-    代价：只有一个数据源时，永远不会有"新来源"，所以单源回放确认数为 0。
+    用域名而不是 source_id：HN 和 TechCrunch 都转同一篇 nytimes.com 报道，
+    是同一篇原文被两个渠道转发，不是两家媒体独立跟进。社区帖不参与。
+
+    代价：只有一个原发域名时，永远不会有"新来源"，所以单源回放确认数为 0。
     这不是 bug，是规则想说的话：一家媒体的热度证明不了事情的重要性。
     """
     later = event.first_seen_at + timedelta(hours=FOLLOW_UP_AFTER_HOURS)
-    early_sources = set(
-        event.articles.filter(published_at__lte=later).values_list("source_id", flat=True)
+    news = event.articles.filter(is_community=False).exclude(publisher_domain="")
+    early_domains = set(
+        news.filter(published_at__lte=later).values_list("publisher_domain", flat=True)
     )
-    return (
-        event.articles.filter(published_at__gt=later)
-        .exclude(source_id__in=early_sources)
-        .exists()
-    )
+    return news.filter(published_at__gt=later).exclude(
+        publisher_domain__in=early_domains
+    ).exists()
 
 
 def _has_independent_sources(event: Event) -> bool:
-    """7 天内是否已经有两个不同来源报道同一事件。
+    """7 天内是否已经有两个不同原发域名报道同一事件。
 
     _has_follow_up 要求"24 小时后才出现的新来源"，更严格；但很多真实事件
     在首发当天就被多家媒体同时报道，这种独立印证同样能证明不是单源噪音。
+    同一篇原文被两个渠道转发只算一个域名；社区帖不参与。
     """
     cutoff = event.first_seen_at + timedelta(days=CONFIRM_AFTER_DAYS)
     return (
-        event.articles.filter(published_at__lte=cutoff)
-        .values("source_id")
+        event.articles.filter(is_community=False, published_at__lte=cutoff)
+        .exclude(publisher_domain="")
+        .values("publisher_domain")
         .distinct()
         .count()
         >= MIN_SOURCES

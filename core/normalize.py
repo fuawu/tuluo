@@ -49,6 +49,36 @@ def clean_title(title: str) -> str:
     return _HN_PREFIX_RE.sub("", title).strip()
 
 
+def publisher_domain(url: str) -> str:
+    """从文章 URL 提取原发域名，用于统计"谁真正写了这篇"。
+
+    HN 这类聚合源只提供入口，文章可能来自 nytimes.com。统计来源数时按
+    域名去重，才能区分"两家媒体报道"和"同一篇报道被两个渠道转发"。
+    主机名小写、去掉 www. 和末尾点；解析失败返回空字符串，不抛异常。
+    """
+    try:
+        host = urlsplit((url or "").strip()).hostname or ""
+    except ValueError:
+        return ""
+    host = host.lower().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    return host[:255]
+
+
+def is_community_post(title: str, url: str, source_slug: str) -> bool:
+    """判断一条 HN 内容是不是社区讨论，而不是新闻报道。
+
+    Show HN / Ask HN / Tell HN 是社区帖；没有外链的 item?id= 讨论页也是。
+    它们保留在 Article 里供追溯，但不参与时间线和"全球事件"统计。
+    """
+    if source_slug != "hackernews":
+        return False
+    if _HN_PREFIX_RE.match(title or ""):
+        return True
+    return publisher_domain(url) == "news.ycombinator.com"
+
+
 def normalize_url(url: str) -> str:
     """把同一个页面的各种写法收敛成同一个字符串。
 

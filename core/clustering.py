@@ -144,21 +144,32 @@ def _match_event(
 def refresh_salience(event: Event) -> float:
     """重算一个事件的重要度。
 
-    公式（v0）：log(1 + 各来源权重之和) + 0.5 * log(1 + 独立来源数)。
+    公式（v0）：log(1 + 各来源权重之和) + 0.5 * log(1 + 独立原发域名数)。
     - 权重和：官方一手 1.0 > 一线媒体 0.7 > 聚合 0.3
-    - 独立来源数：三家媒体都报了，比一家媒体刷三篇更可信
+    - 独立原发域名：三家媒体都报了，比一家媒体刷三篇更可信；
+      HN 和 TechCrunch 转同一篇 nytimes.com 报道只算一个域名。
+    - 社区帖（Show HN 等）不计权重、不计独立来源。
 
     时间衰减 exp(-dt/48h) 暂时不加：时间线本来就按 first_seen_at 排序，
     加了反而让同一页上的分数不可比。等做"当日 TOP N"时再引入。
     """
-    articles = list(event.articles.select_related("source"))
+    articles = [
+        article
+        for article in event.articles.select_related("source")
+        if not article.is_community
+    ]
     if not articles:
         event.salience = 0.0
         event.save(update_fields=["salience"])
         return 0.0
 
     weight_sum = sum(article.source.weight for article in articles)
-    source_count = len({article.source_id for article in articles})
+    source_count = len(
+        {
+            article.publisher_domain or f"source:{article.source_id}"
+            for article in articles
+        }
+    )
     score = math.log(1 + weight_sum) + 0.5 * math.log(1 + source_count)
     event.salience = round(score, 4)
     event.save(update_fields=["salience"])

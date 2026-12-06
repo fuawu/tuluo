@@ -22,9 +22,26 @@ LIST_LIMIT = 50
 
 
 def _with_counts(queryset):
-    return queryset.select_related("category").annotate(
-        article_count=Count("articles", distinct=True),
-        source_count=Count("articles__source", distinct=True),
+    """给事件列表加计数，只算新闻报道，不算 Show HN / Ask HN 社区帖。
+
+    source_count 现在表示"不同原发域名数"，不是不同 Source 行数：HN 和
+    TechCrunch 都转同一篇 nytimes.com 报道时，只能算一个来源。
+    """
+    news = Q(articles__is_community=False)
+    return (
+        queryset.select_related("category")
+        .annotate(
+            article_count=Count("articles", filter=news, distinct=True),
+            community_count=Count(
+                "articles", filter=Q(articles__is_community=True), distinct=True
+            ),
+            source_count=Count(
+                "articles__publisher_domain",
+                filter=news & ~Q(articles__publisher_domain=""),
+                distinct=True,
+            ),
+        )
+        .filter(Q(article_count__gt=0) | Q(community_count=0))
     )
 
 
@@ -54,10 +71,14 @@ def timeline(request):
     已经是字段，月份只是它的一个筛选视图。
     """
     base = Event.objects.filter(milestone_state=MilestoneState.CONFIRMED)
-    periods = list(base.dates("first_seen_at", "month", order="DESC"))
+    visible = base.filter(articles__is_community=False).distinct()
+    periods = list(visible.dates("first_seen_at", "month", order="DESC"))
     milestones = _with_counts(base).prefetch_related("topics")
     topics = (
-        Topic.objects.filter(events__milestone_state=MilestoneState.CONFIRMED)
+        Topic.objects.filter(
+            events__milestone_state=MilestoneState.CONFIRMED,
+            events__articles__is_community=False,
+        )
         .distinct()
         .order_by("kind", "name")
     )
@@ -101,8 +122,17 @@ def event_detail(request, event_id):
     event = get_object_or_404(
         Event.objects.select_related("category").prefetch_related("topics"), pk=event_id
     )
-    articles = list(event.articles.select_related("source").order_by("-published_at"))
-    source_count = len({article.source_id for article in articles})
+    all_articles = list(
+        event.articles.select_related("source").order_by("-published_at")
+    )
+    articles = [article for article in all_articles if not article.is_community]
+    community_articles = [article for article in all_articles if article.is_community]
+    source_count = len(
+        {
+            article.publisher_domain or f"source:{article.source_id}"
+            for article in articles
+        }
+    )
 
     bookmarked = False
     if request.user.is_authenticated:
@@ -119,6 +149,7 @@ def event_detail(request, event_id):
         {
             "event": event,
             "articles": articles,
+            "community_articles": community_articles,
             "source_count": source_count,
             "bookmarked": bookmarked,
         },
