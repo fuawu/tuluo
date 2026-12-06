@@ -2,7 +2,7 @@
 
 AI 与工科领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类（默认向量 0.83，成员链接 + 二次合并）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 多维事件标签（AI + 18 个工科专业；安全、农业、交通运输暂不做）+ 安全基线测试。能建表、从 22 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选专业兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
+当前阶段：骨架 + 采集 + 事件聚类（默认向量 0.83，成员链接 + 二次合并）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 多维事件标签（AI + 18 个工科专业；安全、农业、交通运输暂不做）+ 安全基线测试。能建表、从 32 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选专业兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
 
 ## 快速开始
 
@@ -49,7 +49,7 @@ uv run python manage.py runserver
 
 0.83 只比 0.84 多归并 16 篇，但多来源簇从 13 个增到 19 个；再往下掉精确率，所以停在 0.83。`--method jaccard` 的 0.45 仍是字面基线（早期 2680 篇上归并 40 篇、1.49%），用来做对照实验，不是线上默认。
 
-2026-12-06 接入爱范儿后，2963 篇上 0.83 + member 为 2874 个新建事件、89 篇归并（3.00%）、4 个二次合并，最终 2870 个事件（应用跨语言桥后 2868），最大簇 5，跨语言簇 0。
+2026-12-06 接入爱范儿后（当时 2963 篇）上 0.83 + member 为 2874 个新建事件、89 篇归并（3.00%）、4 个二次合并，最终 2870 个事件（应用跨语言桥后 2868），最大簇 5，跨语言簇 0。
 
 同一天还用 multilingual-e5-base 做了全量 A 方案和保守桥 B 的对照：A 在 0.80~0.85 会把大量事件并成雪球，0.89 时同语言勉强可用但跨语言召回为 0，没有可用的单一阈值；B-strict 保留 bge 单语聚类，只对互为最近邻且共享实体的中英对做桥接，在 2963 篇上只合 2 组（MiniMax M4、OpenAI/Anthropic 密码学声明），跨语言正例 3/18、负例误并 0/22、最大簇 5。桥不自动跑，详见 ADR 0009。
 
@@ -57,7 +57,7 @@ uv run python manage.py runserver
 
 重要度 = log(1 + 来源权重之和) + 0.5 × log(1 + 独立来源数)。
 
-**必须诚实的三点**：①这批语料 80.8% 是 Hacker News，英文标题本来就长得像，字面基线 1.49%（2680 篇）到向量 3.00%（2963 篇）仍不算高；②跨语言合并在主聚类中仍是 0——bge-small-zh 是中文模型，同一件事的中英文标题余弦约 0.36（不相关的约 0.22），够不到 0.83；换 e5-base 的全量 A 方案被实测否决，手动 B-strict 只合 2 组、召回 16.7%，不能当主聚类；③换模型、换语料都要重新标阈值，0.83 只对当前模型和这批数据成立。
+**必须诚实的三点**：①这批语料 78.1% 是 Hacker News，英文标题本来就长得像，字面基线 1.49%（2680 篇）到向量 3.00%（2963 篇）仍不算高；②跨语言合并在主聚类中仍是 0——bge-small-zh 是中文模型，同一件事的中英文标题余弦约 0.36（不相关的约 0.22），够不到 0.83；换 e5-base 的全量 A 方案被实测否决，手动 B-strict 只合 2 组、召回 16.7%，不能当主聚类；③换模型、换语料都要重新标阈值，0.83 只对当前模型和这批数据成立。
 
 ## 聚类评估：合并率不等于正确率
 
@@ -100,7 +100,7 @@ uv run python manage.py evaluate_clustering --mode score --labels local/labels_l
 DB_ENGINE=sqlite uv run pytest
 ```
 
-## 数据源（22 个：17 个英文 + 5 个中文）
+## 数据源（32 个：26 个英文 + 6 个中文）
 
 | slug | 来源 | 类型 | 权重 | 怎么接的 |
 |---|---|---|---|---|
@@ -112,10 +112,17 @@ DB_ENGINE=sqlite uv run pytest
 | mit-materials | MIT News Materials Science and Engineering | official | 0.8 | 频道 RSS；频道本身作为“材料”证据 |
 | mit-chemical | MIT News Chemical Engineering | official | 0.8 | 频道 RSS；频道本身作为“化工”证据 |
 | mit-biological | MIT News Biological Engineering | official | 0.8 | 频道 RSS；频道本身作为“生物医学”证据 |
+| nasa | NASA | official | 0.8 | 官方 RSS；频道本身作为“航空航天”证据 |
 | ieee-spectrum | IEEE Spectrum AI | media | 0.7 | 频道 RSS |
+| ieee-robotics | IEEE Spectrum Robotics | media | 0.7 | 频道 RSS；频道本身作为“机器人”证据 |
+| ieee-energy | IEEE Spectrum Energy | media | 0.7 | 频道 RSS；频道本身作为“能源”证据 |
+| ieee-aerospace | IEEE Spectrum Aerospace | media | 0.7 | 频道 RSS；频道本身作为“航空航天”证据 |
+| ieee-semiconductors | IEEE Spectrum Semiconductors | media | 0.7 | 频道 RSS；频道本身作为“电子信息”证据 |
 | techcrunch | TechCrunch AI | media | 0.7 | 频道 RSS |
+| techxplore | Tech Xplore | media | 0.7 | 全站 RSS |
 | theverge | The Verge AI | media | 0.7 | 频道 RSS |
 | qbitai | 量子位 | media | 0.7 | 全站 RSS，中文 |
+| mydrivers | 快科技 | media | 0.7 | 全站 RSS，中文；补硬件、汽车与消费电子 |
 | ifanr | 爱范儿 | media | 0.7 | 全站 RSS，中文；补全球科技事件的中文标题 |
 | ithome | IT之家 | media | 0.7 | 全站 RSS，中文 |
 | leiphone | 雷峰网 | media | 0.7 | 全站 RSS，中文 |
@@ -125,9 +132,12 @@ DB_ENGINE=sqlite uv run pytest
 | powermag | POWER Magazine | media | 0.7 | 全站 RSS；频道本身作为“电气工程”证据 |
 | spacenews | SpaceNews | media | 0.7 | 全站 RSS；频道本身作为“航空航天”证据 |
 | sciencedaily-ai | ScienceDaily AI | aggregator | 0.3 | 频道 RSS |
+| sciencedaily-engineering | ScienceDaily Engineering | aggregator | 0.3 | 频道 RSS |
+| sciencedaily-robotics | ScienceDaily Robotics | aggregator | 0.3 | 频道 RSS；频道本身作为“机器人”证据 |
+| sciencedaily-materials | ScienceDaily Materials Science | aggregator | 0.3 | 频道 RSS；频道本身作为“材料”证据 |
 | hackernews | Hacker News | aggregator | 0.3 | Algolia API，自带 points / comments |
 
-八个专业频道的 slug 同时是专业证据：四个 MIT 学科频道（机械、材料、化工、生物医学）和四个单专业媒体（InsideEVs 车辆、Construction Dive 土木、POWER Magazine 电气、SpaceNews 航空航天）。即使标题没写“机械”，只要发在 MIT 机械频道，也会补上 mechanical 标签；综合科技媒体不享受这个待遇，否则 AI 会盖到所有专业上。
+十五个专业频道的 slug 同时是专业证据：四个 MIT 学科频道（机械、材料、化工、生物医学）、四个单专业媒体（InsideEVs 车辆、Construction Dive 土木、POWER Magazine 电气、SpaceNews 航空航天）、四个 IEEE 工程频道（机器人、能源、航空航天、半导体）、两个 ScienceDaily 频道（机器人、材料）和 NASA（航空航天）。即使标题没写“机械”，只要发在 MIT 机械频道，也会补上 mechanical 标签；综合科技媒体不享受这个待遇，否则 AI 会盖到所有专业上。
 
 来源的语言与每日上限集中在 `ingest/sources/meta.py`，不写进适配器：中文源 30 条/天，英文源 10 条/天（arXiv 与 Hacker News 各 20）。`Source` 表另存 `lang`、`daily_limit`、`last_status`、`last_fetched_at`、`last_error`。看完一次抓取后的来源结构用：
 
@@ -140,7 +150,7 @@ uv run python manage.py sync_sources    # 把 meta.py 的语言和上限同步�
 
 试过但没接的：36氪 /feed 返回 HTML 而不是 RSS；虎嗅与澎湃的 RSS 从本机连不上（SSL/连接异常）；机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上；MIT 的 civil-and-environmental-engineering、electrical-engineering-and-computer-science、aeronautics-and-astronautics、nuclear-science-and-engineering、industrial-and-systems-engineering 这几个频道都返回 404；Autoblog、ENR、New Civil Engineer 返回 403；GreenCarCongress 连不通。加新源只需要在本目录实现 fetch() 并登记一行。
 
-**已知短板（2026-12-06 实测）**：2963 篇里 Hacker News 占 2393 篇（80.8%），TechCrunch 266 篇，四个 MIT 专业频道合计 54 篇，四个单专业媒体合计 52 篇，其余源各 8~21 篇；中文 71 篇（2.4%）。应用桥接后库里 2868 个事件，已经贴上标签的事件里没带 AI 的只有 159 个——不是标签规则只认 AI，是语料本身八成来自综合科技站和 AI 媒体。新增的 4 个中文源（IT之家、雷峰网、钛媒体、爱范儿）和每日上限只改变**今后增量**，历史存量不会因为重算而变；要判断来源结构是否真的调整了，需要连续抓几天再看 `source_report`，不能拿一次重算下结论。里程碑要求"24 小时后有新来源跟进"，这样的语料结构仍然喂不饱它；下一步是继续加专业源，不是放宽关键词。
+**已知短板（2026-12-06 补源后实测）**：3063 篇里 Hacker News 仍占 2393 篇（78.1%），TechCrunch 266 篇（8.7%）；新增的 10 个工程/中文源这批只进了 100 篇，中文总数 101 篇（3.3%）。当前 2966 个事件，已经贴上标签的事件里没带 AI 的有 219 个——比补源前的 159 个多，说明工程源开始提供非 AI 内容，但比例仍低。每日上限只改变**今后增量**，历史存量不会因为重算而变；要判断来源结构是否真的调整了，需要连续抓几天再看 `source_report`，不能拿一次重算下结论。里程碑要求"24 小时后有新来源跟进"，这样的语料结构仍然喂不饱它；下一步是补中文历史归档和更多中文/工程源，不是放宽关键词。
 
 ## 回放：用过去一个月的数据验证规则
 
@@ -191,7 +201,7 @@ uv run python manage.py classify_topics
 
 **domain 是硬闸门**：一个事件没有命中任何专业证据，就一个标签都不贴，而不是贴“产品/美国/OpenAI”。本站只收 AI 与工科相关内容；连专业都判断不出来的，大概率是站外噪声。
 
-应用跨语言桥后，当前 2868 个事件打出 2873 个标签，**2140 个事件至少有一个标签（74.6%）**；专业领域 2308、事件类型 148、地区 67、组织 350。专业领域里 AI 1981，其余工科合计 327；已经贴上标签的事件里没带 AI 的只有 159 个。机械 14、电气 10、电子信息 60、通信 3、自动化 6、计算机 28、土木 16、化工 14、材料 22、航空航天 24、能源 10、生物医学 33、环境 4、工业 5、机器人 51、车辆 22、船舶 4、矿业 1。安全、农业、交通运输暂不纳入词表，所以没有计数。
+补入 10 个工程/中文源后，当前 2966 个事件打出 3018 个标签，**2219 个事件至少有一个标签（74.8%）**；专业领域 2430、事件类型 155、地区 76、组织 357。专业领域里 AI 2000，其余工科合计 430；已经贴上标签的事件里没带 AI 的有 219 个。机械 20、电气 17、电子信息 76、通信 4、自动化 8、计算机 29、土木 19、化工 14、材料 32、航空航天 43、能源 25、生物医学 35、环境 4、工业 8、机器人 64、车辆 26、船舶 4、矿业 2。安全、农业、交通运输暂不纳入词表，所以没有计数。
 
 覆盖率不高是故意的——规则宁可漏，也不把 `pen and paper` 标成“研究与论文”、把 `crash prediction` 标成“事故”、把 `SpaceX launch` 标成“产品发布”。多义词 `paper`、`crash`、`launch` 已从关键词里删掉；`incident-response` 工具也不再算事故。
 

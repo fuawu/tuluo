@@ -834,7 +834,14 @@ SOURCE_DOMAINS: dict[str, tuple[str, ...]] = {
     # 行业媒体频道：只接整站只覆盖一个工科方向的源，避免综合媒体被当成专业。
     "constructiondive": ("civil",),
     "insideevs": ("vehicle",),
+    "ieee-aerospace": ("aerospace",),
+    "ieee-energy": ("energy",),
+    "ieee-robotics": ("robotics",),
+    "ieee-semiconductors": ("electronics",),
+    "nasa": ("aerospace",),
     "powermag": ("electrical",),
+    "sciencedaily-materials": ("materials",),
+    "sciencedaily-robotics": ("robotics",),
     "spacenews": ("aerospace",),
 }
 
