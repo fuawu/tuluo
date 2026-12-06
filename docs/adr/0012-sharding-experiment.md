@@ -24,7 +24,7 @@
 |---|---|
 | 宿主机 | Windows，Docker Desktop（Linux 容器） |
 | MySQL | 8.4.13，三个容器 db-node1 / db-node2-local / db-node3-local，端口 3306 / 3307 / 3308 |
-| ShardingSphere Proxy | 5.5.3，端口 3309，逻辑库 tuluo_shard |
+| ShardingSphere Proxy | 5.5.3，逻辑库 tuluo_shard；首次实测用 3309，仓库默认改为 3311，避免和其他项目冲突 |
 | Java | Temurin 17.0.21.1，D:/ss/tools/jdk-17.0.21.1+2 |
 | 单机基线 | tuluo_single，db-node1:3306 |
 | 分片物理库 | tuluo_shard0 / tuluo_shard1 / tuluo_shard2，分别在 3306 / 3307 / 3308 |
@@ -201,7 +201,7 @@ uv run python scripts/sharding/experiment.py bench --rows 10000000 --out local/s
 ```bash
 cd D:/ss/apache-shardingsphere-5.5.3-shardingsphere-proxy-bin/bin
 java -classpath '..;../lib/*;../ext-lib/*' \
-  org.apache.shardingsphere.proxy.Bootstrap 3309 conf-tuluo
+  org.apache.shardingsphere.proxy.Bootstrap 3311 conf-tuluo
 ```
 
 结果 JSON 写在 local/sharding/results.json（local/ 已被 gitignore）。README 的“分库分表实验”一节只放摘要，完整数字以本文件和 JSON 为准。

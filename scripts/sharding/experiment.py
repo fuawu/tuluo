@@ -38,7 +38,7 @@ TOPIC_COUNT = 55
 
 SINGLE = (3306, "tuluo_single")
 SHARDS = [(3306, "tuluo_shard0"), (3307, "tuluo_shard1"), (3308, "tuluo_shard2")]
-PROXY = (3309, "tuluo_shard")
+PROXY = (3311, "tuluo_shard")  # 3309 留给其他项目
 
 SUBJECTS = (
     "AI model release",
