@@ -9,6 +9,7 @@ Article.save 的注释（MySQL 索引键长上限）。
 """
 
 import hashlib
+from datetime import timedelta
 
 from django.utils import timezone
 
@@ -16,6 +17,9 @@ from core.models import Article, Source
 from core.normalize import normalize_url
 
 from .sources import ADAPTERS, SOURCE_META
+from .sources.meta import DEFAULT_INTERVAL_MINUTES, KIND_INTERVAL_MINUTES
+
+FAILED_RETRY_MINUTES = 15
 
 
 def url_hash(url: str) -> str:
@@ -56,6 +60,28 @@ def _daily_remaining(source: Source) -> int:
         source=source, fetched_at__date=timezone.localdate()
     ).count()
     return max(0, source.daily_limit - used)
+
+
+def source_interval_minutes(slug: str) -> int:
+    """来源多久检查一次：优先用 SOURCE_META 的覆盖值，否则按 KIND。"""
+    explicit = SOURCE_META.get(slug, {}).get("interval_minutes")
+    if explicit is not None:
+        return int(explicit)
+    kind = ADAPTERS[slug].KIND
+    return KIND_INTERVAL_MINUTES.get(kind, DEFAULT_INTERVAL_MINUTES)
+
+
+def is_due(source: Source | None, slug: str, now=None) -> bool:
+    """这个来源现在该不该抓；失败源 15 分钟后就重试，不等完整间隔。"""
+    if source is None or source.last_fetched_at is None:
+        return True
+    interval = (
+        FAILED_RETRY_MINUTES
+        if source.last_status == "failed"
+        else source_interval_minutes(slug)
+    )
+    now = now or timezone.now()
+    return source.last_fetched_at + timedelta(minutes=interval) <= now
 
 
 def ingest_items(slug: str, items: list) -> tuple[int, int]:
@@ -99,6 +125,7 @@ def ingest(slug: str, limit: int = 30) -> tuple[int, int]:
 
     remaining = _daily_remaining(source)
     if remaining <= 0:
+        mark_source(slug, "capped")
         return (0, 0)
     effective_limit = min(limit, remaining)
 

@@ -1,10 +1,12 @@
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from io import StringIO
 
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
 
-from core.models import Article
+from core.models import Article, Source
 from ingest import pipeline
 from ingest.sources import ADAPTERS, SOURCE_META
 from ingest.sources.base import RawItem
@@ -91,12 +93,95 @@ def test_daily_limit_caps_and_stops(monkeypatch):
     assert pipeline.ingest("daily", limit=10) == (2, 0)
     assert pipeline.ingest("daily", limit=10) == (0, 0)
     assert Article.objects.filter(source__slug="daily").count() == 2
+    source = Source.objects.get(slug="daily")
+    assert source.last_status == "capped"
+    assert source.last_fetched_at is not None
 
 
 @pytest.mark.django_db
 def test_ingest_rejects_unknown_source():
     with pytest.raises(KeyError):
         pipeline.ingest("nope")
+
+
+def test_source_interval_uses_kind_default_and_override(fake_adapter, monkeypatch):
+    assert pipeline.source_interval_minutes("fake") == 120
+    monkeypatch.setitem(
+        pipeline.SOURCE_META,
+        "fake",
+        {"lang": "en", "daily_limit": 1, "interval_minutes": 7},
+    )
+    assert pipeline.source_interval_minutes("fake") == 7
+
+
+def test_is_due_waits_for_interval(fake_adapter):
+    now = timezone.now()
+    source = Source(
+        slug="fake", last_status="ok", last_fetched_at=now - timedelta(minutes=119)
+    )
+    assert not pipeline.is_due(source, "fake", now=now)
+    source.last_fetched_at = now - timedelta(minutes=121)
+    assert pipeline.is_due(source, "fake", now=now)
+    assert pipeline.is_due(None, "fake", now=now)
+
+
+def test_failed_source_retries_after_fifteen_minutes(fake_adapter):
+    now = timezone.now()
+    source = Source(
+        slug="fake", last_status="failed", last_fetched_at=now - timedelta(minutes=5)
+    )
+    assert not pipeline.is_due(source, "fake", now=now)
+    source.last_fetched_at = now - timedelta(minutes=16)
+    assert pipeline.is_due(source, "fake", now=now)
+
+
+@pytest.mark.django_db
+def test_fetch_news_due_skips_recent_source(fake_adapter, monkeypatch):
+    Source.objects.create(
+        slug="fake",
+        name="测试来源",
+        kind="media",
+        last_status="ok",
+        last_fetched_at=timezone.now(),
+    )
+    called = []
+
+    def fake_ingest(slug, limit=30):
+        called.append(slug)
+        return (0, 0)
+
+    monkeypatch.setattr(
+        "ingest.management.commands.fetch_news.ingest", fake_ingest
+    )
+    out = StringIO()
+    call_command("fetch_news", source="fake", due=True, stdout=out)
+    assert called == []
+    assert "未到抓取时间" in out.getvalue()
+
+
+@pytest.mark.django_db
+def test_fetch_news_due_fetches_stale_source(fake_adapter, monkeypatch):
+    Source.objects.create(
+        slug="fake",
+        name="测试来源",
+        kind="media",
+        last_status="ok",
+        last_fetched_at=timezone.now() - timedelta(hours=3),
+    )
+    called = []
+
+    def fake_ingest(slug, limit=30):
+        called.append(slug)
+        return (1, 0)
+
+    monkeypatch.setattr(
+        "ingest.management.commands.fetch_news.ingest", fake_ingest
+    )
+    out = StringIO()
+    call_command(
+        "fetch_news", source="fake", due=True, no_cluster=True, stdout=out
+    )
+    assert called == ["fake"]
 
 
 def test_ai_filter_ignores_ai_inside_words():

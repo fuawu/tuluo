@@ -15,6 +15,9 @@ uv sync                       # 建 .venv 并装依赖
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py fetch_news        # 抓一次真实数据，可反复跑；抓完自动聚成事件并重算主题
+uv run python manage.py fetch_news --due  # 只抓已经到检查时间的来源（定时器用）
+uv run python manage.py run_scheduler     # 常驻调度：每 30 分钟检查一次，Ctrl+C 停止
+uv run python manage.py run_scheduler --once   # 只跑一轮，适合 Windows 任务计划程序
 uv run python manage.py classify_topics   # 只重算事件标签（改完 core/topics.py 的规则就跑它）
 uv run python manage.py cluster_events    # 单独重跑聚类（加 --rebuild 清空重算）
 uv run python manage.py cluster_events --method jaccard   # 只用字面基线，做对照实验
@@ -152,14 +155,14 @@ DB_ENGINE=sqlite uv run pytest
 
 十七个专业频道的 slug 同时是专业证据：四个 MIT 学科频道（机械、材料、化工、生物医学）、四个单专业媒体（InsideEVs 车辆、Construction Dive 土木、POWER Magazine 电气、SpaceNews 航空航天）、四个 IEEE 工程频道（机器人、能源、航空航天、半导体）、两个 ScienceDaily 频道（机器人、材料）、NASA（航空航天），以及两个 AI 官方源（Anthropic、Google DeepMind）。即使标题没写“机械”，只要发在 MIT 机械频道，也会补上 mechanical 标签；综合科技媒体不享受这个待遇，否则 AI 会盖到所有专业上。
 
-来源的语言与每日上限集中在 `ingest/sources/meta.py`，不写进适配器：中文源 10~30 条/天，英文源 5~10 条/天（arXiv 与 Hacker News 各 20）。`Source` 表另存 `lang`、`daily_limit`、`last_status`、`last_fetched_at`、`last_error`。看完一次抓取后的来源结构用：
+来源的语言、每日上限和抓取间隔集中在 `ingest/sources/meta.py`，不写进适配器：中文源 10~30 条/天，英文源 5~10 条/天（arXiv 与 Hacker News 各 20）。`Source` 表另存 `lang`、`daily_limit`、`last_status`、`last_fetched_at`、`last_error`。看完一次抓取后的来源结构用：
 
 ```bash
-uv run python manage.py source_report   # 各源条数/占比/语言/上限/上次状态
+uv run python manage.py source_report   # 条数/占比/语言/上限/间隔/健康状态与告警
 uv run python manage.py sync_sources    # 把 meta.py 的语言和上限同步到已有 Source 行
 ```
 
-`daily_limit` 只限制每日新增，不影响 `backfill` 回放历史；抓取失败会写进 `last_error`，下一次成功再覆盖。
+定时抓取默认按来源类型决定检查间隔：聚合源（HN 等）60 分钟，媒体 120 分钟，官方新闻室 240 分钟；arXiv 单独覆盖成 360 分钟。失败源 15 分钟后重试，不等完整间隔。`fetch_news --due` 只抓到期来源，`run_scheduler` 每 30 分钟检查一次；没有新文章且没有待聚类文章时，会跳过聚类和标签重算。`daily_limit` 用尽时来源状态记为 `capped`，当天不再发网络请求；它只限制每日新增，不影响 `backfill` 回放历史。抓取失败会写进 `last_error`，下一次成功再覆盖。定时器只改变增量，不会改写已有文章的来源占比，所以判断结构变化仍然要连续看几天。
 
 试过但没接的：36氪 /feed 返回 HTML 而不是 RSS；虎嗅与澎湃的 RSS 从本机连不上（SSL/连接异常）；机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上；MIT 的 civil-and-environmental-engineering、electrical-engineering-and-computer-science、aeronautics-and-astronautics、nuclear-science-and-engineering、industrial-and-systems-engineering 这几个频道都返回 404；Autoblog、ENR、New Civil Engineer 返回 403；GreenCarCongress 连不通；路透社没有公开 RSS（页面 401）；中国新闻网科技 RSS 返回空、HTML 页 403；IT时代网从本机连不上。加新源只需要在本目录实现 fetch() 并登记一行。
 
@@ -332,6 +335,7 @@ tuluo/
 - docs/adr/0008-source-matrix.md —— 来源矩阵、语言元数据与每日上限，为什么先调来源而不是先换 embedding
 - docs/adr/0009-cross-language-bridge.md —— 全量换 E5 为什么失败，以及只合 2 组的保守跨语言桥
 - docs/adr/0010-milestone-corroboration.md —— 时间线从 0 到 6：多源印证作为第二种确认证据
+- docs/adr/0011-scheduled-fetch.md —— 定时抓取、按类型间隔、失败重试与来源健康告警
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 
