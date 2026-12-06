@@ -15,8 +15,8 @@ import random
 
 from .models import EventView, Topic
 
-# 点击推断只看主题型标签；把"产品发布 / 美国"这类维度也当兴趣推，会很吵。
-INFERABLE_KINDS = {"domain", "theme", "org"}
+# 点击推断只看专业维度；把"产品发布 / 美国 / 某个组织"当兴趣推，会很吵。
+INFERABLE_KINDS = {"domain"}
 
 # 排序池：最近 N 个事件。再往前翻意义不大，还会把一个月前的旧闻推上来。
 CANDIDATE_LIMIT = 200

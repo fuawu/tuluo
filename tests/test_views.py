@@ -50,20 +50,20 @@ def test_interests_require_login(client):
 
 @pytest.mark.django_db
 def test_interests_replace_selection(client, category):
-    Topic.objects.create(slug="llm", name="大模型")
-    Topic.objects.create(slug="chips", name="芯片与算力")
+    Topic.objects.create(slug="ai", name="人工智能")
+    Topic.objects.create(slug="mechanical", name="机械工程")
     user = User.objects.create_user("reader", "reader@example.com", "pw-123456")
     client.force_login(user)
 
-    resp = client.post(reverse("core:interests"), {"topics": ["llm"]})
+    resp = client.post(reverse("core:interests"), {"topics": ["ai"]})
     assert resp.status_code == 302
     assert list(UserInterest.objects.filter(user=user).values_list("topic__slug", flat=True)) == [
-        "llm"
+        "ai"
     ]
 
-    client.post(reverse("core:interests"), {"topics": ["chips"]})
+    client.post(reverse("core:interests"), {"topics": ["mechanical"]})
     assert list(UserInterest.objects.filter(user=user).values_list("topic__slug", flat=True)) == [
-        "chips"
+        "mechanical"
     ]
 
 
@@ -85,7 +85,7 @@ def test_event_detail_records_and_counts_views(client, event):
 
 @pytest.mark.django_db
 def test_home_personalized_renders_interests(client, event):
-    topic = Topic.objects.create(slug="llm", name="大模型")
+    topic = Topic.objects.create(slug="ai", name="人工智能")
     EventTopic.objects.create(event=event, topic=topic)
     user = User.objects.create_user("reader", "reader@example.com", "pw-123456")
     UserInterest.objects.create(user=user, topic=topic)

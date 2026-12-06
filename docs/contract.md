@@ -40,7 +40,7 @@ HTTP 状态码照常使用：400 参数错、404 不存在、500 服务端异常
 |---|---|---|
 | cursor | string | 上一页返回的 next_cursor，首页不传 |
 | limit | int | 默认 20，最大 50 |
-| category | string | 主题 slug，可选 |
+| topic | string | 专业/维度 slug，可选 |
 | milestone_only | bool | 只要里程碑，可选 |
 
 单条结构：
@@ -50,7 +50,7 @@ HTTP 状态码照常使用：400 参数错、404 不存在、500 服务端异常
 | id | string | 事件 ID |
 | title | string | 标题 |
 | summary | string | 摘要，可为空串 |
-| category | object | `{"slug": "ai", "name": "AI"}` |
+| topics | array | `[{"slug": "ai", "name": "人工智能", "kind": "domain"}]` |
 | first_seen_at | string | 首次出现时间 |
 | salience | number | 重要度 0–1 |
 | is_milestone | bool | 是否里程碑 |
@@ -71,7 +71,7 @@ HTTP 状态码照常使用：400 参数错、404 不存在、500 服务端异常
 需要登录。返回当前用户的兴趣权重。
 
 ```json
-{ "items": [ { "category": "ai", "score": 0.82 } ] }
+{ "items": [ { "topic": "ai", "name": "人工智能", "kind": "domain", "score": 1.0 } ] }
 ```
 
 ## 尚未定义（等做到再补）

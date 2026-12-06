@@ -49,12 +49,13 @@ def home(request):
 def timeline(request):
     """时间线：只列已确认的里程碑，按时间正序——这是一条可以回溯的线。
 
-    支持 ?topic=slug 只看某个主题。主题过滤放在数据库里做，不把全部里程碑
-    取回来之后再在 Python 里筛。
+    支持 ?topic=slug 与 ?period=YYYY-MM。两者都在数据库里过滤，不把全部
+    里程碑取回来之后再在 Python 里筛。时间不单独做标签：first_seen_at
+    已经是字段，月份只是它的一个筛选视图。
     """
-    milestones = _with_counts(
-        Event.objects.filter(milestone_state=MilestoneState.CONFIRMED)
-    ).prefetch_related("topics")
+    base = Event.objects.filter(milestone_state=MilestoneState.CONFIRMED)
+    periods = list(base.dates("first_seen_at", "month", order="DESC"))
+    milestones = _with_counts(base).prefetch_related("topics")
     topics = (
         Topic.objects.filter(events__milestone_state=MilestoneState.CONFIRMED)
         .distinct()
@@ -65,6 +66,20 @@ def timeline(request):
     if slug:
         current_topic = get_object_or_404(Topic, slug=slug)
         milestones = milestones.filter(topics=current_topic)
+
+    period = request.GET.get("period", "").strip()
+    current_period = None
+    if len(period) == 7 and period[4] == "-":
+        try:
+            year, month = (int(part) for part in period.split("-", 1))
+        except ValueError:
+            pass
+        else:
+            if 1 <= month <= 12:
+                current_period = period
+                milestones = milestones.filter(
+                    first_seen_at__year=year, first_seen_at__month=month
+                )
     return render(
         request,
         "core/timeline.html",
@@ -72,6 +87,8 @@ def timeline(request):
             "milestones": milestones.order_by("first_seen_at"),
             "topics": topics,
             "current_topic": current_topic,
+            "periods": periods,
+            "current_period": current_period,
         },
     )
 

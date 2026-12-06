@@ -1,8 +1,8 @@
 # 图洛（Tuluo）
 
-AI 领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
+AI 与工科领域的高可信信息中转站。采集 → 筛成事件 → 存下来 → 按人推送，只把有影响力的事留下来，形成一条可以回溯的里程碑时间线。
 
-当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 五维事件标签 + 安全基线测试。能建表、从 6 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
+当前阶段：骨架 + 采集 + 事件聚类（字面 / 向量两种方法）+ 里程碑规则 + 个性化首页 + 搜索、收藏与时间线筛选 + 多维事件标签（AI + 21 个工科专业）+ 安全基线测试。能建表、从 14 个数据源抓数据入库（幂等去重）、把报道同一件事的文章聚成一个事件、按来源权重算重要度、在首页列出事件并点进详情看全部报道，并有一条只有里程碑事件才进得去的时间线。登录用户可以选专业兴趣，首页按"为你推荐 / 可能感兴趣 / 换换脑子"三栏推送，点开事件会记录浏览用于推断。推荐和事件标签目前都是规则，不是模型。
 
 ## 快速开始
 
@@ -23,7 +23,7 @@ uv run python manage.py backfill --days 30 --source hackernews   # 回放历史�
 uv run python manage.py runserver
 ```
 
-然后打开 http://127.0.0.1:8000/ 看首页，点右上角「注册」建一个账号，会先被带到兴趣选择页；选完之后首页就是个性化四栏。右上角有搜索框，登录后点进事件详情可以收藏，右上角「收藏」看自己的列表。http://127.0.0.1:8000/timeline/ 看里程碑时间线（顶部可按主题筛），http://127.0.0.1:8000/admin/ 看后台。
+然后打开 http://127.0.0.1:8000/ 看首页，点右上角「注册」建一个账号，会先被带到兴趣选择页；选完之后首页就是个性化四栏。右上角有搜索框，登录后点进事件详情可以收藏，右上角「收藏」看自己的列表。http://127.0.0.1:8000/timeline/ 看里程碑时间线（顶部可按专业和年月筛），http://127.0.0.1:8000/admin/ 看后台。
 
 抓取是幂等的：同一篇文章抓十次，库里也只有一行（去重键是 url 的 sha256，不是 url 本身）。加一个新来源只需要在 ingest/sources/ 下新建一个模块，实现 fetch()，再去 sources/__init__.py 的 ADAPTERS 里登记一行。
 
@@ -105,16 +105,26 @@ DB_ENGINE=sqlite uv run pytest
 
 | slug | 来源 | 类型 | 权重 | 怎么接的 |
 |---|---|---|---|---|
-| arxiv | arXiv cs.AI | official | 1.0 | 官方 Atom API，按提交时间倒序 |
+| arxiv | arXiv AI 与工科 | official | 1.0 | 官方 Atom API（cs.AI / cs.LG / cs.RO / cs.CE / eess.SY），按提交时间倒序 |
 | openai | OpenAI News | official | 1.0 | 官方 RSS |
+| mit-ai | MIT News AI | official | 0.8 | 频道 RSS |
+| mit-engineering | MIT News Engineering | official | 0.8 | 频道 RSS |
+| mit-mechanical | MIT News Mechanical Engineering | official | 0.8 | 频道 RSS；频道本身作为“机械工程”证据 |
+| mit-materials | MIT News Materials Science and Engineering | official | 0.8 | 频道 RSS；频道本身作为“材料”证据 |
+| mit-chemical | MIT News Chemical Engineering | official | 0.8 | 频道 RSS；频道本身作为“化工”证据 |
+| mit-biological | MIT News Biological Engineering | official | 0.8 | 频道 RSS；频道本身作为“生物医学”证据 |
+| ieee-spectrum | IEEE Spectrum AI | media | 0.7 | 频道 RSS |
 | techcrunch | TechCrunch AI | media | 0.7 | 频道 RSS |
 | theverge | The Verge AI | media | 0.7 | 频道 RSS |
 | qbitai | 量子位 | media | 0.7 | 全站 RSS |
+| sciencedaily-ai | ScienceDaily AI | aggregator | 0.3 | 频道 RSS |
 | hackernews | Hacker News | aggregator | 0.3 | Algolia API，自带 points / comments |
 
-试过但没接的：机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上。加新源只需要在本目录实现 fetch() 并登记一行。
+四个 MIT 学科频道的 slug 同时是专业证据：即使标题没写“机械”，只要发在 MIT 机械频道，也会补上 mechanical 标签。综合科技媒体不享受这个待遇，否则 AI 会盖到所有专业上。
 
-**已知短板（2026-12-05 实测）**：2680 篇里 Hacker News 占 2373 篇（88%），TechCrunch 262，其余四个源各 10~15 篇。结果全库只有 **9 个事件有 2 个以上来源**，其中跨 24 小时的只有 2 个。里程碑要求"24 小时后有新来源跟进"，这样的语料结构喂不饱它——卡住时间线的是来源覆盖面，不是聚类算法。
+试过但没接的：机器之心的 /rss 已失效（302 跳 HTML）；Google News RSS 从国内连不上；MIT 的 civil-and-environmental-engineering、electrical-engineering-and-computer-science、aeronautics-and-astronautics、nuclear-science-and-engineering、industrial-and-systems-engineering 这几个频道都返回 404。加新源只需要在本目录实现 fetch() 并登记一行。
+
+**已知短板（2026-12-06 实测）**：2860 篇里 Hacker News 占 2392 篇（83.6%），TechCrunch 266 篇，MIT 四个专业频道合计只有 54 篇，其余源各 10~21 篇。库里 2802 个事件，已经贴上标签的事件里没带 AI 的只有 106 个——不是标签规则只认 AI，是语料本身 83% 来自综合科技站和 AI 媒体。里程碑要求"24 小时后有新来源跟进"，这样的语料结构喂不饱它；下一步是继续加专业源，不是放宽关键词。
 
 ## 回放：用过去一个月的数据验证规则
 
@@ -144,13 +154,12 @@ uv run python manage.py backfill --days 30 --source techcrunch --per-day 100
 | 换换脑子 | 兴趣之外随机 2 条 | 从已选兴趣之外抽，固定一栏，防止越看越窄 |
 | 最新事件 | 剩下的事件 | 已经在前三栏出现的不再重复 |
 
-兴趣不是 Category。**Category 是站点栏目**（现在只有 `ai`），**Topic 才是用户选的兴趣**。Topic 现在按五个维度组织（`Topic.kind`）：
+兴趣不是 Category。**Category 是站点栏目**（现在只有 `ai`），**Topic 才是用户选的兴趣**。Topic 现在按四个实际使用的维度组织（`Topic.kind`；模型里还保留 `theme` 枚举，但当前规则不产生 theme 标签）：
 
-| 维度 | 例子 | 每事件上限 |
+| 维度 | 内容 | 每事件上限 |
 |---|---|---|
-| `domain` 领域 | 大模型 / 智能体 / 芯片与算力 / 机器人与具身智能 / 安全与对齐 | 2 |
-| `theme` 主题 | 开源 | 1 |
-| `event` 事件类型 | 产品发布 / 融资与并购 / 政策与监管 / 研究与论文 / 事故与故障 | 1（按优先级只留一个） |
+| `domain` 专业领域 | AI / 机械工程 / 电气工程 / 电子信息工程 / 通信工程 / 自动化 / 计算机 / 土木工程 / 化工 / 材料 / 航空航天 / 能源 / 生物医学 / 环境 / 工业工程 / 机器人 / 车辆工程 / 船舶与海洋 / 矿业 / 安全 / 农业 / 交通运输 | 4 |
+| `event` 事件类型 | 研究 / 产品 / 产业 / 政策 / 事故（按优先级只留一个） | 1 |
 | `region` 地区 | 中国 / 美国 / 欧洲 / 日本 / 韩国 / 英国 | 2 |
 | `org` 组织 | OpenAI / 英伟达 / Anthropic / 谷歌 / 微软…… | 2 |
 
@@ -162,11 +171,15 @@ Event 和 Topic 之间用显式的 `EventTopic` through 表，不生成自动 M2
 uv run python manage.py classify_topics
 ```
 
-规则在 `core/topics.py`，全量重算（先删光再重建），改一行规则重跑即可。中文按子串匹配，英文按词边界匹配（所以 `email` 不会命中 `ai`）。**只从标题找证据，不读摘要**：摘要里的泛词会把“提到 AI”误判成“属于 AI 领域”。
+规则在 `core/topics.py`，全量重算（先删光再重建），改一行规则重跑即可。中文按子串匹配，英文按词边界匹配并允许常见复数（`robot` 也命中 `robots`，但 `email` 不会命中 `ai`）。**domain 的证据可以来自标题、摘要和来源频道；事件类型、地区、组织只读标题**：摘要里的泛词会把“提到发布”误判成“产品发布”。
 
-当前 2623 个事件打出 1238 个标签，**923 个事件至少有一个标签（35.2%）**；领域 587、主题 67、事件类型 101、地区 97、组织 386。覆盖率不高是故意的——规则宁可漏，也不把 `pen and paper` 标成“研究与论文”、把 `crash prediction` 标成“事故”、把 `SpaceX launch` 标成“产品发布”。多义词 `paper`、`crash`、`launch` 已从关键词里删掉；`incident-response` 工具也不再算事故。
+**domain 是硬闸门**：一个事件没有命中任何专业证据，就一个标签都不贴，而不是贴“产品/美国/OpenAI”。本站只收 AI 与工科相关内容；连专业都判断不出来的，大概率是站外噪声。
 
-**规则标签的天花板**：它读不懂反讽、否定和上下文，35% 是当前词表的诚实上限。等人工标注攒够，再拿现在的规则结果当 baseline，比较 embedding 分类或小模型；没有 baseline 的“上模型”不算实验。
+当前 2802 个事件打出 2808 个标签，**2089 个事件至少有一个标签（74.6%）**；专业领域 2236、事件类型 149、地区 60、组织 363。专业领域里 AI 1983，其余工科合计 253；已经贴上标签的事件里没带 AI 的只有 106 个。机械 15、电子信息 59、通信 2、自动化 4、计算机 26、土木 5、化工 13、材料 22、航空航天 13、能源 3、生物医学 33、环境 3、工业 5、机器人 46、船舶 3、矿业 1；电气、车辆、安全、农业、交通运输仍为 0，原因是还没有对应来源，不是词表漏了。
+
+覆盖率不高是故意的——规则宁可漏，也不把 `pen and paper` 标成“研究与论文”、把 `crash prediction` 标成“事故”、把 `SpaceX launch` 标成“产品发布”。多义词 `paper`、`crash`、`launch` 已从关键词里删掉；`incident-response` 工具也不再算事故。
+
+**规则标签的天花板**：它读不懂反讽、否定和上下文，74.6% 是当前词表的诚实上限。等人工标注攒够，再拿现在的规则结果当 baseline，比较 embedding 分类或小模型；没有 baseline 的“上模型”不算实验。
 
 **为什么 v0 不上模型**：没有真实点击日志就没有训练数据，冷启动阶段任何"智能推荐"都是凭空猜。现在这套规则能解释、能测试、出错能定位；等 `EventView` 攒够几千条真实点击，再把现在的排序当 baseline，训练一个排序模型并和它比。这才是"练小模型"的顺序。
 
@@ -257,7 +270,8 @@ tuluo/
 - docs/adr/0003-embedding-clustering.md —— 为什么换成向量聚类，0.85 这个阈值怎么来的
 - docs/adr/0004-cluster-linkage-and-merge.md —— 质心稀释导致的漏判，成员链接 + 二次合并
 - docs/adr/0005-personalized-home.md —— 为什么兴趣用 Topic 而不是 Category，为什么 v0 不上模型
-- docs/adr/0006-multidimensional-topics.md —— 五维标签、每维限额、35% 覆盖率为什么是故意的
+- docs/adr/0006-multidimensional-topics.md —— 五维标签与每维限额（早期 9 个 AI 子标签，已被 0007 取代）
+- docs/adr/0007-engineering-taxonomy.md —— 目标收窄为 AI + 21 个工科专业，domain 硬闸门与来源频道证据
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 

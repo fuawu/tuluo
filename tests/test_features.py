@@ -1,5 +1,7 @@
 """搜索、收藏与时间线过滤的集成测试。"""
 
+from datetime import UTC, datetime
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -35,9 +37,9 @@ def test_interests_are_grouped_by_kind(client):
     client.force_login(user)
 
     body = client.get(reverse("core:interests")).content.decode()
-    assert "领域" in body
+    assert "AI 与工科专业" in body
     assert "地区" in body
-    assert body.index("领域") < body.index("地区")
+    assert body.index("AI 与工科专业") < body.index("地区")
 
 
 @pytest.mark.django_db
@@ -133,16 +135,16 @@ def test_bookmarks_list_only_shows_current_user(client, category):
 
 @pytest.mark.django_db
 def test_timeline_filters_by_topic(client, category):
-    llm = Topic.objects.create(slug="llm", name="大模型")
-    chips = Topic.objects.create(slug="chips", name="芯片与算力")
+    ai = Topic.objects.create(slug="ai", name="人工智能")
+    mechanical = Topic.objects.create(slug="mechanical", name="机械工程")
     hit = Event.objects.create(
-        title="命中大模型的时间线事件",
+        title="命中人工智能的时间线事件",
         category=category,
         first_seen_at=timezone.now(),
         milestone_state=MilestoneState.CONFIRMED,
     )
     miss = Event.objects.create(
-        title="芯片主题的时间线事件",
+        title="机械工程主题的时间线事件",
         category=category,
         first_seen_at=timezone.now(),
         milestone_state=MilestoneState.CONFIRMED,
@@ -152,18 +154,43 @@ def test_timeline_filters_by_topic(client, category):
         category=category,
         first_seen_at=timezone.now(),
     )
-    EventTopic.objects.create(event=hit, topic=llm)
-    EventTopic.objects.create(event=miss, topic=chips)
-    EventTopic.objects.create(event=plain, topic=llm)
+    EventTopic.objects.create(event=hit, topic=ai)
+    EventTopic.objects.create(event=miss, topic=mechanical)
+    EventTopic.objects.create(event=plain, topic=ai)
 
     body = client.get(reverse("core:timeline")).content.decode()
-    assert "命中大模型的时间线事件" in body
-    assert "芯片主题的时间线事件" in body
+    assert "命中人工智能的时间线事件" in body
+    assert "机械工程主题的时间线事件" in body
     assert "普通事件不该出现在时间线" not in body
 
-    body = client.get(reverse("core:timeline"), {"topic": "llm"}).content.decode()
-    assert "命中大模型的时间线事件" in body
-    assert "芯片主题的时间线事件" not in body
+    body = client.get(reverse("core:timeline"), {"topic": "ai"}).content.decode()
+    assert "命中人工智能的时间线事件" in body
+    assert "机械工程主题的时间线事件" not in body
     assert "普通事件不该出现在时间线" not in body
 
     assert client.get(reverse("core:timeline"), {"topic": "nope"}).status_code == 404
+
+
+@pytest.mark.django_db
+def test_timeline_filters_by_period(client, category):
+    Event.objects.create(
+        title="十一月里程碑",
+        category=category,
+        first_seen_at=datetime(2026, 11, 5, 12, tzinfo=UTC),
+        milestone_state=MilestoneState.CONFIRMED,
+    )
+    Event.objects.create(
+        title="十二月里程碑",
+        category=category,
+        first_seen_at=datetime(2026, 12, 5, 12, tzinfo=UTC),
+        milestone_state=MilestoneState.CONFIRMED,
+    )
+
+    body = client.get(reverse("core:timeline"), {"period": "2026-11"}).content.decode()
+    assert "十一月里程碑" in body
+    assert "十二月里程碑" not in body
+
+    # 非法月份不报错，也不过滤：退回全部。
+    body = client.get(reverse("core:timeline"), {"period": "2026-13"}).content.decode()
+    assert "十一月里程碑" in body
+    assert "十二月里程碑" in body
