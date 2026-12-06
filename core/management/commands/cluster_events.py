@@ -33,7 +33,7 @@ class Command(BaseCommand):
             "--threshold",
             type=float,
             default=None,
-            help="相似度阈值 0~1；不填则按方法取默认（Jaccard 0.45 / embedding 0.72）",
+            help="相似度阈值 0~1；不填则按方法取默认（Jaccard 0.45 / embedding 0.83）",
         )
         parser.add_argument(
             "--linkage",

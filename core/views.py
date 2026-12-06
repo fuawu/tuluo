@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -193,14 +194,19 @@ def signup(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
-        messages.success(request, "账号建好了，先选几个你关心的方向。")
-        return redirect("core:interests")
+        if settings.SHOW_TOPICS:
+            messages.success(request, "账号建好了，先选几个你关心的方向。")
+            return redirect("core:interests")
+        messages.success(request, "账号建好了。")
+        return redirect("core:home")
     return render(request, "core/signup.html", {"form": form})
 
 
 @login_required
 def interests(request):
     """兴趣选择：整批替换，不做逐条增删——表单一次提交就是一次完整状态。"""
+    if not settings.SHOW_TOPICS:
+        return redirect("core:home")
     topics = list(Topic.objects.order_by("kind", "slug"))
     if request.method == "POST":
         known = {topic.slug for topic in topics}

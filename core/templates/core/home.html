@@ -6,7 +6,7 @@
 {% if personalized %}
   <h1>今天看什么</h1>
   {% if interests %}
-    <p class="lead">你的兴趣：{% for name in interests %}<span class="topic">{{ name }}</span>{% endfor %}</p>
+    {% if show_topics %}<p class="lead">你的兴趣：{% for name in interests %}<span class="topic">{{ name }}</span>{% endfor %}</p>{% endif %}
 
     <section>
       <h2 class="block-title">为你推荐</h2>
@@ -19,7 +19,11 @@
       </ul>
     </section>
   {% else %}
-    <p class="tip">还没有选兴趣。<a href="{% url 'core:interests' %}">去选几个方向</a>，首页就会按你的兴趣排。</p>
+    {% if show_topics %}
+      <p class="tip">还没有选兴趣。<a href="{% url 'core:interests' %}">去选几个方向</a>，首页就会按你的兴趣排。</p>
+    {% else %}
+      <p class="tip">还没有个性化推荐，先看看下面的最新内容。</p>
+    {% endif %}
   {% endif %}
 
   {% if possible %}

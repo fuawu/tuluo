@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -30,6 +31,7 @@ def event(db, category):
 
 
 @pytest.mark.django_db
+@override_settings(SHOW_TOPICS=True)
 def test_interests_are_grouped_by_kind(client):
     user = User.objects.create_user("grouped", "grouped@example.com", "pw-123456")
     Topic.objects.create(slug="test-domain", name="测试领域", kind="domain")

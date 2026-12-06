@@ -1,6 +1,7 @@
 """页面与登录流程的集成测试。"""
 
 import pytest
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,6 +27,7 @@ def test_home_anonymous_shows_latest(client, event):
 
 
 @pytest.mark.django_db
+@override_settings(SHOW_TOPICS=True)
 def test_signup_logs_in_and_redirects_to_interests(client):
     resp = client.post(
         reverse("core:signup"),
@@ -49,6 +51,17 @@ def test_interests_require_login(client):
 
 
 @pytest.mark.django_db
+def test_interests_are_hidden_by_default(client):
+    user = User.objects.create_user("reader", "reader@example.com", "pw-123456")
+    client.force_login(user)
+
+    resp = client.get(reverse("core:interests"))
+    assert resp.status_code == 302
+    assert resp.url == reverse("core:home")
+
+
+@pytest.mark.django_db
+@override_settings(SHOW_TOPICS=True)
 def test_interests_replace_selection(client, category):
     Topic.objects.create(slug="ai", name="人工智能")
     Topic.objects.create(slug="mechanical", name="机械工程")
@@ -84,6 +97,7 @@ def test_event_detail_records_and_counts_views(client, event):
 
 
 @pytest.mark.django_db
+@override_settings(SHOW_TOPICS=True)
 def test_home_personalized_renders_interests(client, event):
     topic = Topic.objects.create(slug="ai", name="人工智能")
     EventTopic.objects.create(event=event, topic=topic)

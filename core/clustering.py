@@ -31,15 +31,19 @@ from .normalize import clean_title, jaccard, title_tokens
 DEFAULT_WINDOW_HOURS = 72
 # Jaccard 的阈值靠人工标定：先在真实数据上看聚类结果，再调这个数。
 DEFAULT_THRESHOLD = 0.45
-# 余弦阈值必须实测，不能照搬 Jaccard 的 0.45。bge-small-zh 上扫过 0.72/0.80/0.85/0.90：
-# 0.72 把"Show HN:"开头的文章全糊进一个 106 篇的雪球；0.85 才只剩真正同一件事
-# （同一场停飞、同一条禁令的不同写法）。这是标定结果，不是拍脑袋。
-DEFAULT_EMBEDDING_THRESHOLD = 0.85
+# 余弦阈值必须实测，不能照搬 Jaccard 的 0.45。bge-small-zh 上扫过 0.72/0.80/0.83/0.85/0.90：
+# 0.72 把"Show HN:"开头的文章全糊进一个 106 篇的雪球；0.85 只剩 1.92% 归并，
+# 把 0.849 的加州起诉 OpenAI、Nvidia CEO 辞职等真重复挡在门外；0.82 归并 3.50%，
+# 但把"美联储担心 AI 代理引发挤兑"和两条无关的 AI 代理游戏并成一簇。
+# 0.83 是实测折中：归并 3.02%，19 个多来源簇，最大簇 5，没有出现那类误并。
+DEFAULT_EMBEDDING_THRESHOLD = 0.83
 DEFAULT_CATEGORY_SLUG = "ai"
 DEFAULT_METHOD = "auto"
 # 新文章和事件比相似度时，用事件质心（centroid）还是最近的成员（member）。
-# 质心会把"和某个成员 0.86、和质心 0.80"的文章挡在阈值外，见 ADR 0004。
-DEFAULT_LINKAGE = "centroid"
+# 质心会把"和某个成员 0.86、和质心 0.80"的文章挡在阈值外；0.83 下成员链接
+# 归并 88 篇、最大簇 5，质心多出的几篇没有证据支撑，所以用更保守的成员链接。
+# 这个选择见 ADR 0004。
+DEFAULT_LINKAGE = "member"
 LINKAGES = ("centroid", "member")
 
 
