@@ -6,7 +6,7 @@ AI 与工科领域的高可信信息中转站。采集 → 筛成事件 → 存�
 
 ## 快速开始
 
-前置：Python 3.12+、uv、Docker Desktop。
+前置：Python 3.12+、uv、Docker Desktop。MySQL 容器固定映射到本机 **3310**，把 3306 留给本机其他项目。
 
 ```bash
 cp .env.example .env          # Windows 用 copy .env.example .env

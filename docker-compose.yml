@@ -11,7 +11,8 @@ services:
       MYSQL_USER: tuluo
       MYSQL_PASSWORD: tuluo
     ports:
-      - "3306:3306"
+      # 3306 留给本机其他项目，tuluo 固定用 3310。
+      - "3310:3306"
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci

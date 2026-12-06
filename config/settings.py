@@ -68,7 +68,8 @@ else:
             "USER": os.getenv("DB_USER", "tuluo"),
             "PASSWORD": os.getenv("DB_PASSWORD", ""),
             "HOST": os.getenv("DB_HOST", "127.0.0.1"),
-            "PORT": os.getenv("DB_PORT", "3306"),
+            # 本机 3306 被其他项目占用，tuluo 的 MySQL 固定映射到 3310。
+            "PORT": os.getenv("DB_PORT", "3310"),
             "OPTIONS": {"charset": "utf8mb4"},
             "TEST": {"CHARSET": "utf8mb4", "COLLATION": "utf8mb4_unicode_ci"},
         }
