@@ -10,7 +10,6 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/">图洛</a>
-    <span class="tagline">AI 事件雷达 · 只记里程碑</span>
     <nav>
       <form class="search-form" method="get" action="{% url 'core:search' %}">
         <input type="search" name="q" value="{{ request.GET.q }}" placeholder="搜索事件" aria-label="搜索事件">
@@ -32,7 +31,7 @@
     </nav>
   </header>
 
-  <main>
+  <main class="{% block main_class %}{% endblock %}">
     {% if messages %}
       <div class="messages">
         {% for message in messages %}<p>{{ message }}</p>{% endfor %}

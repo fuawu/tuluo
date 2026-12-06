@@ -23,17 +23,9 @@
 </div>
 
 {% if milestones %}
-<ol class="timeline">
+<ol class="briefing-list">
   {% for e in milestones %}
-  <li>
-    <time>{{ e.first_seen_at|date:"Y-m-d" }}</time>
-    <a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a>
-    <div class="event-meta">
-      {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
-      {% for t in e.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}
-      <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个原发域名</span>
-    </div>
-  </li>
+    {% include "core/_brief_event.html" with e=e rank=forloop.counter time_format="Y-m-d H:i" %}
   {% endfor %}
 </ol>
 {% else %}

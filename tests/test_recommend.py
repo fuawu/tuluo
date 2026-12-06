@@ -73,6 +73,33 @@ def test_recommendation_follows_three_rules(user, category):
 
 
 @pytest.mark.django_db
+def test_inferred_topic_does_not_reorder_recommended(user, category):
+    """点击推断只影响侧栏，不能把主栏的已选兴趣排序推偏。"""
+    interest = ("llm", "大模型")
+    inferred = ("agents", "智能体")
+    _topic(*interest)
+    _topic(*inferred)
+
+    high = _event(category, "大模型重大发布", 1, [interest], salience=0.9)
+    low = _event(category, "大模型小更新", 2, [interest, inferred], salience=0.1)
+    seen = _event(category, "智能体工具发布", 3, [inferred])
+
+    from core.models import UserInterest
+
+    UserInterest.objects.create(user=user, topic=_topic(*interest))
+    EventView.objects.create(user=user, event=seen)
+
+    events = list(
+        Event.objects.all().prefetch_related("topics").order_by("-first_seen_at")
+    )
+    result = recommend.build_home(events, user, rng=random.Random(0))
+
+    assert result["inferred"] == ["智能体"]
+    assert result["recommended"] == [high, low]
+    assert result["possible"] == [seen]
+
+
+@pytest.mark.django_db
 def test_without_interests_recommended_is_empty(user, category):
     _event(category, "大模型发布", 1, [("llm", "大模型")])
     events = list(Event.objects.all().prefetch_related("topics"))

@@ -13,9 +13,9 @@
 {% if query %}
   <p class="lead">“{{ query }}” 共 {{ total }} 条{% if total > shown %}，只显示最近 {{ shown }} 条{% endif %}。目前只搜事件标题和摘要，不搜文章正文。</p>
   {% if results %}
-    <ul class="event-list">
-      {% for e in results %}{% include "core/_event.html" %}{% endfor %}
-    </ul>
+    <ol class="briefing-list">
+      {% for e in results %}{% include "core/_brief_event.html" with e=e rank=forloop.counter %}{% endfor %}
+    </ol>
   {% else %}
     <p class="empty">没有找到。搜索引擎不是万能的——换个更短的关键词试试。</p>
   {% endif %}

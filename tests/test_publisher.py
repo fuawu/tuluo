@@ -164,7 +164,8 @@ def test_event_counts_use_domains_and_hide_community_only(client):
     body = home.content.decode()
     assert event.title in body
     assert community_only.title not in body
-    assert "2 篇报道 / 1 个原发域名" in body
+    assert "2 篇报道" in body
+    assert "1 个原发域名" in body
 
     detail = client.get(f"/events/{event.pk}/")
     detail_body = detail.content.decode()

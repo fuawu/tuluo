@@ -1,5 +1,7 @@
 """页面与登录流程的集成测试。"""
 
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -21,8 +23,11 @@ def event(db, category):
 
 def test_home_anonymous_shows_latest(client, event):
     resp = client.get(reverse("core:home"))
+    body = resp.content.decode()
     assert resp.status_code == 200
-    assert "最近的事件" in resp.content.decode()
+    assert "最近的事件" in body
+    assert "AI 事件雷达 · 只记里程碑" not in body
+    assert 'class="brief-card"' in body
 
 
 @pytest.mark.django_db
@@ -96,3 +101,32 @@ def test_home_personalized_renders_interests(client, event):
     assert resp.status_code == 200
     assert "为你推荐" in body
     assert "你的兴趣" in body
+    assert 'class="brief-card"' in body
+
+
+@pytest.mark.django_db
+def test_home_paginates_brief_cards(client, category):
+    topic = Topic.objects.create(slug="ai", name="人工智能")
+    user = User.objects.create_user("reader", "reader@example.com", "pw-123456")
+    UserInterest.objects.create(user=user, topic=topic)
+    for hours in range(1, 15):
+        event = Event.objects.create(
+            title=f"推荐事件 {hours:02d}",
+            category=category,
+            first_seen_at=timezone.now() - timedelta(hours=hours),
+        )
+        EventTopic.objects.create(event=event, topic=topic)
+    client.force_login(user)
+
+    first = client.get(reverse("core:home"))
+    body = first.content.decode()
+    assert "第 1 / 2 页" in body
+    assert "推荐事件 01" in body
+    assert "推荐事件 13" not in body
+
+    second = client.get(reverse("core:home") + "?page=2")
+    body = second.content.decode()
+    assert "第 2 / 2 页" in body
+    assert "推荐事件 13" in body
+    assert "推荐事件 14" in body
+    assert "推荐事件 01" not in body

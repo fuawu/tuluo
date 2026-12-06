@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Count, F, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -28,6 +29,9 @@ from .topics import KIND_LABELS
 # "每个分片各取 N 条再归并"，翻到越深越慢。要翻页时改成游标分页
 # （WHERE first_seen_at < 上一页最后一条）。
 HOME_LIMIT = 20
+# 首页推荐每页 12 条；完整列表最多来自 CANDIDATE_LIMIT 个候选事件，分页在
+# Python 里做，不把 OFFSET 推到数据库。
+HOME_RECOMMEND_PAGE_SIZE = 12
 
 # 搜索和收藏列表一次最多返回多少条。没有游标分页，超出的部分靠用户加更具体的关键词。
 LIST_LIMIT = 50
@@ -64,8 +68,43 @@ def _with_counts(queryset):
     )
 
 
+def _with_event_cards(queryset):
+    """列表页统一预取标签和非社区文章，供 _brief_event.html 使用。"""
+    return queryset.prefetch_related(
+        "topics",
+        Prefetch(
+            "articles",
+            queryset=Article.objects.filter(is_community=False)
+            .select_related("source")
+            .order_by("-published_at"),
+            to_attr="briefing_articles",
+        ),
+    )
+
+
+def _attach_event_articles(events):
+    """只给选出来的事件挂原文链接，避免首页一次预取 200 个事件的全部报道。"""
+    events = list(events)
+    ids = {event.pk for event in events}
+    grouped = {}
+    if ids:
+        articles = (
+            Article.objects.filter(event_id__in=ids, is_community=False)
+            .select_related("source")
+            .order_by("-published_at")
+        )
+        for article in articles:
+            grouped.setdefault(article.event_id, []).append(article)
+    for event in events:
+        event.briefing_articles = grouped.get(event.pk, [])
+
+
 def home(request):
-    """首页：没登录看最新；登录后看"为你推荐 + 可能感兴趣 + 换换脑子"。"""
+    """首页：没登录看最新；登录后看"为你推荐 + 可能感兴趣 + 换换脑子"。
+
+    "为你推荐"从最近 CANDIDATE_LIMIT 个事件里排序，完整列表在 Python 里分页，
+    不把 OFFSET 推到数据库；主栏只放当前页，侧栏放推断兴趣和随机内容。
+    """
     base = list(
         _with_counts(Event.objects.all())
         .prefetch_related("topics")
@@ -73,12 +112,30 @@ def home(request):
     )
     if request.user.is_authenticated:
         context = recommend.build_home(base, request.user)
-        context["personalized"] = True
+        ranked = context.pop("recommended_all", context["recommended"])
+        page_obj = Paginator(ranked, HOME_RECOMMEND_PAGE_SIZE).get_page(
+            request.GET.get("page")
+        )
+        recommended = list(page_obj.object_list)
+        context.update(
+            {
+                "recommended": recommended,
+                "page_obj": page_obj,
+                "rank_start": page_obj.start_index() - 1 if recommended else 0,
+                "personalized": True,
+            }
+        )
+        cards = recommended + context["possible"] + context["bubble"]
+        if not recommended:
+            cards += context["latest"]
+        _attach_event_articles(cards)
         return render(request, "core/home.html", context)
+    events = base[:HOME_LIMIT]
+    _attach_event_articles(events)
     return render(
         request,
         "core/home.html",
-        {"events": base[:HOME_LIMIT], "personalized": False},
+        {"events": events, "personalized": False},
     )
 
 
@@ -96,16 +153,7 @@ def briefing(request):
     ).filter(article_count__gt=0)
     total = base.count()
     events = list(
-        base.prefetch_related(
-            "topics",
-            Prefetch(
-                "articles",
-                queryset=Article.objects.filter(is_community=False)
-                .select_related("source")
-                .order_by("-published_at"),
-                to_attr="briefing_articles",
-            ),
-        ).order_by("-salience", "-first_seen_at")[:BRIEFING_LIMIT]
+        _with_event_cards(base).order_by("-salience", "-first_seen_at")[:BRIEFING_LIMIT]
     )
 
     local_start = since.astimezone(BRIEFING_TZ)
@@ -150,7 +198,7 @@ def timeline(request):
     base = Event.objects.filter(milestone_state=MilestoneState.CONFIRMED)
     visible = base.filter(articles__is_community=False).distinct()
     periods = list(visible.dates("first_seen_at", "month", order="DESC"))
-    milestones = _with_counts(base).prefetch_related("topics")
+    milestones = _with_event_cards(_with_counts(base))
     topics = (
         Topic.objects.filter(
             events__milestone_state=MilestoneState.CONFIRMED,
@@ -243,15 +291,13 @@ def search(request):
     results = []
     total = 0
     if query:
-        matches = (
+        matches = _with_event_cards(
             _with_counts(
                 Event.objects.filter(
                     Q(title__icontains=query) | Q(summary__icontains=query)
                 )
             )
-            .prefetch_related("topics")
-            .order_by("-first_seen_at")
-        )
+        ).order_by("-first_seen_at")
         total = matches.count()
         results = list(matches[:LIST_LIMIT])
     return render(
@@ -264,11 +310,9 @@ def search(request):
 @login_required
 def bookmarks(request):
     """我的收藏。只查当前用户，分片键就是 user_id。"""
-    events = (
+    events = _with_event_cards(
         _with_counts(Event.objects.filter(bookmarks__user=request.user))
-        .prefetch_related("topics")
-        .order_by("-bookmarks__created_at")[:LIST_LIMIT]
-    )
+    ).order_by("-bookmarks__created_at")[:LIST_LIMIT]
     return render(request, "core/bookmarks.html", {"events": events})
 
 

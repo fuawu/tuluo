@@ -1,62 +1,101 @@
 {% extends "core/base.html" %}
 
-{% block title %}图洛 · 最近的事件{% endblock %}
+{% block main_class %}home-main{% endblock %}
+{% block title %}图洛 · 今天看什么{% endblock %}
 
 {% block content %}
+<div class="home-page">
 {% if personalized %}
-  <h1>今天看什么</h1>
-  {% if interests %}
-    <p class="lead">你的兴趣：{% for name in interests %}<span class="topic">{{ name }}</span>{% endfor %}</p>
+  <header class="home-hero">
+    <h1>今天看什么</h1>
+    {% if interests %}
+      <p class="home-interests">你的兴趣：{% for name in interests %}<span class="topic">{{ name }}</span>{% endfor %}</p>
+    {% endif %}
+  </header>
 
-    <section>
-      <h2 class="block-title">为你推荐</h2>
-      <ul class="event-list">
-        {% for e in recommended %}
-          {% include "core/_event.html" %}
-        {% empty %}
-          <li class="empty">最近没有命中你兴趣的事件，先看看下面的最新内容。</li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% else %}
-    <p class="tip">还没有选兴趣。<a href="{% url 'core:interests' %}">去选几个方向</a>，首页就会按你的兴趣排。</p>
-  {% endif %}
+  <div class="home-layout{% if not possible and not bubble %} home-layout--single{% endif %}">
+    <div class="home-feed">
+      {% if recommended %}
+        <div class="briefing-heading home-heading">
+          <h2>为你推荐</h2>
+          <span>按兴趣匹配和重要度排序{% if page_obj.paginator.num_pages > 1 %} · 第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页{% endif %}</span>
+        </div>
+        <ol class="briefing-list">
+          {% for e in recommended %}
+            {% include "core/_brief_event.html" with e=e rank=forloop.counter|add:rank_start %}
+          {% endfor %}
+        </ol>
+        {% include "core/_pager.html" with page_obj=page_obj %}
+      {% elif interests %}
+        <p class="briefing-empty">最近没有命中你兴趣的事件。可以去<a href="{% url 'core:interests' %}">调整兴趣</a>，或先看最近的事件。</p>
+        <div class="briefing-heading home-heading">
+          <h2>最近的事件</h2>
+          <span>选兴趣前的默认顺序</span>
+        </div>
+        {% if latest %}
+          <ol class="briefing-list">
+            {% for e in latest %}{% include "core/_brief_event.html" with e=e rank=forloop.counter %}{% endfor %}
+          </ol>
+        {% else %}
+          <p class="empty">还没有数据。</p>
+        {% endif %}
+      {% else %}
+        <p class="tip">还没有选兴趣。<a href="{% url 'core:interests' %}">去选几个方向</a>，首页就会按你的兴趣排。</p>
+        <div class="briefing-heading home-heading">
+          <h2>最近的事件</h2>
+          <span>选兴趣前的默认顺序</span>
+        </div>
+        {% if latest %}
+          <ol class="briefing-list">
+            {% for e in latest %}{% include "core/_brief_event.html" with e=e rank=forloop.counter %}{% endfor %}
+          </ol>
+        {% else %}
+          <p class="empty">还没有数据。先运行 manage.py fetch_news 抓文章，再运行 manage.py cluster_events 聚成事件。</p>
+        {% endif %}
+      {% endif %}
+    </div>
 
-  {% if possible %}
-    <section>
-      <h2 class="block-title">可能感兴趣</h2>
-      <p class="lead">你点开过{% for name in inferred %}<span class="topic">{{ name }}</span>{% endfor %}的内容，但没主动选它。</p>
-      <ul class="event-list">
-        {% for e in possible %}{% include "core/_event.html" %}{% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
-  {% if bubble %}
-    <section>
-      <h2 class="block-title">换换脑子</h2>
-      <p class="lead">随机两条你兴趣之外的内容，防止越看越窄。</p>
-      <ul class="event-list">
-        {% for e in bubble %}{% include "core/_event.html" %}{% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
-  <section>
-    <h2 class="block-title">最新事件</h2>
-    <ul class="event-list">
-      {% for e in latest %}{% include "core/_event.html" %}{% empty %}<li class="empty">没有更多了。</li>{% endfor %}
-    </ul>
-  </section>
+    {% if possible or bubble %}
+      <aside class="home-side">
+        {% if possible %}
+          <section>
+            <div class="briefing-heading">
+              <h2>可能感兴趣</h2>
+              <span>点击推断</span>
+            </div>
+            <p class="home-side-note">你点开过{% for name in inferred %}<span class="topic">{{ name }}</span>{% endfor %}的内容，但没主动选它。</p>
+            <ol class="briefing-list">
+              {% for e in possible %}{% include "core/_brief_event.html" with e=e rank=forloop.counter compact=1 %}{% endfor %}
+            </ol>
+          </section>
+        {% endif %}
+        {% if bubble %}
+          <section>
+            <div class="briefing-heading">
+              <h2>换换脑子</h2>
+              <span>随机两条</span>
+            </div>
+            <p class="home-side-note">兴趣之外的内容，防止越看越窄。</p>
+            <ol class="briefing-list">
+              {% for e in bubble %}{% include "core/_brief_event.html" with e=e rank=forloop.counter compact=1 %}{% endfor %}
+            </ol>
+          </section>
+        {% endif %}
+      </aside>
+    {% endif %}
+  </div>
 {% else %}
-  <h1>最近的事件</h1>
-  <p class="lead">登录后可以选兴趣，首页会按你的兴趣排序，并留一栏随机内容帮你拓宽视野。</p>
+  <header class="home-hero">
+    <h1>最近的事件</h1>
+    <p class="home-lead">登录后可以选兴趣，首页会按你的兴趣排序，并留一栏随机内容帮你拓宽视野。</p>
+  </header>
   {% if events %}
-    <ul class="event-list">
-      {% for e in events %}{% include "core/_event.html" %}{% endfor %}
-    </ul>
+    <ol class="briefing-list">
+      {% for e in events %}{% include "core/_brief_event.html" with e=e rank=forloop.counter %}{% endfor %}
+    </ol>
   {% else %}
     <p class="empty">还没有数据。先运行 manage.py fetch_news 抓文章，再运行 manage.py cluster_events 聚成事件。</p>
   {% endif %}
 {% endif %}
+</div>
 {% endblock %}

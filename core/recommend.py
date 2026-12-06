@@ -63,17 +63,24 @@ def _hits(event, interests: set[str], inferred: list[str]) -> tuple[int, int]:
 
 
 def build_home(events: list, user, rng: random.Random | None = None) -> dict:
-    """给定候选事件，算首页四栏。events 必须已 prefetch_related("topics")。"""
+    """给定候选事件，算首页主栏和侧栏。events 必须已 prefetch_related("topics")。"""
     rng = rng or random
     interests = interest_slugs(user)
     inferred = inferred_topic_slugs(user, interests)
 
-    recommended = sorted(
+    recommended_all = sorted(
         (event for event in events if _hits(event, interests, inferred)[0] > 0),
-        key=lambda event: (_hits(event, interests, inferred), event.salience, event.first_seen_at),
+        # 只按已选兴趣命中数排序；点击推断只进“可能感兴趣”，不把主栏推偏。
+        key=lambda event: (
+            _hits(event, interests, inferred)[0],
+            event.salience,
+            event.first_seen_at,
+        ),
         reverse=True,
-    )[:RECOMMEND_LIMIT]
-    shown = {event.pk for event in recommended}
+    )
+    recommended = recommended_all[:RECOMMEND_LIMIT]
+    # 首页分页要用完整列表；侧栏去重也要把所有命中兴趣的事件都算进去。
+    shown = {event.pk for event in recommended_all}
 
     possible = sorted(
         (
@@ -105,6 +112,7 @@ def build_home(events: list, user, rng: random.Random | None = None) -> dict:
     )
     return {
         "recommended": recommended,
+        "recommended_all": recommended_all,
         "possible": possible,
         "bubble": bubble,
         "latest": latest,
