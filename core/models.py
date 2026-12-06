@@ -111,7 +111,16 @@ class Source(SnowflakeModel):
     weight = models.FloatField(
         default=0.7, help_text="salience 公式里的 w(source)：官方 1.0 / 媒体 0.7 / 聚合 0.3"
     )
+    lang = models.CharField(
+        max_length=8, default="en", db_index=True, help_text="源语言：zh / en"
+    )
+    daily_limit = models.PositiveIntegerField(
+        default=0, help_text="每天最多入库多少条；0 表示不限"
+    )
     active = models.BooleanField(default=True)
+    last_status = models.CharField(max_length=16, blank=True)
+    last_fetched_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
 
     class Meta:
         db_table = "sources"

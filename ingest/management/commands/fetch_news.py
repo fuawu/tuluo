@@ -2,7 +2,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from core.clustering import cluster_articles
-from ingest.pipeline import ingest
+from ingest.pipeline import ingest, mark_source
 from ingest.sources import ADAPTERS
 
 
@@ -34,6 +34,7 @@ class Command(BaseCommand):
             try:
                 created, existing = ingest(slug, limit=options["limit"])
             except Exception as exc:  # 一个源挂了不该拖垮整批
+                mark_source(slug, "failed", str(exc))
                 self.stderr.write(f"[{slug}] 抓取失败：{exc}")
                 continue
             self.stdout.write(f"[{slug}] 新增 {created} 条，已存在 {existing} 条")

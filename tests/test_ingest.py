@@ -1,8 +1,9 @@
 import pytest
 from django.utils import timezone
 
+from core.models import Article
 from ingest import pipeline
-from ingest.sources import ADAPTERS
+from ingest.sources import ADAPTERS, SOURCE_META
 from ingest.sources.base import RawItem
 
 
@@ -48,6 +49,44 @@ def test_adapter_declares_what_the_pipeline_needs(slug):
     assert adapter.KIND in {"official", "media", "aggregator"}
     assert 0 < adapter.WEIGHT <= 1
     assert callable(adapter.fetch)
+    assert slug in SOURCE_META, f"{slug} 缺少 SOURCE_META"
+    meta = SOURCE_META[slug]
+    assert meta["lang"] in {"zh", "en"}
+    assert isinstance(meta["daily_limit"], int)
+    assert meta["daily_limit"] >= 0
+
+
+class _DailyAdapter:
+    SLUG = "daily"
+    DISPLAY_NAME = "每日上限测试"
+    KIND = "media"
+    HOMEPAGE = ""
+    FEED_URL = ""
+    WEIGHT = 0.5
+
+    @staticmethod
+    def fetch(limit=10):
+        return [
+            RawItem(
+                url=f"https://example.com/daily/{i}",
+                title=f"第 {i} 条",
+                excerpt="",
+                published_at=timezone.now(),
+            )
+            for i in range(limit)
+        ]
+
+
+@pytest.mark.django_db
+def test_daily_limit_caps_and_stops(monkeypatch):
+    monkeypatch.setitem(pipeline.ADAPTERS, "daily", _DailyAdapter)
+    monkeypatch.setitem(
+        pipeline.SOURCE_META, "daily", {"lang": "en", "daily_limit": 2}
+    )
+
+    assert pipeline.ingest("daily", limit=10) == (2, 0)
+    assert pipeline.ingest("daily", limit=10) == (0, 0)
+    assert Article.objects.filter(source__slug="daily").count() == 2
 
 
 @pytest.mark.django_db

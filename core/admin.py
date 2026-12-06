@@ -35,8 +35,8 @@ class TopicAdmin(admin.ModelAdmin):
 
 @admin.register(Source)
 class SourceAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "weight", "active")
-    list_filter = ("kind", "active")
+    list_display = ("name", "kind", "lang", "daily_limit", "weight", "active", "last_status")
+    list_filter = ("kind", "lang", "active")
     search_fields = ("name", "slug")
 
 

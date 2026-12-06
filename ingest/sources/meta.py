@@ -1,0 +1,33 @@
+"""来源元数据：语言与每日入库上限。
+
+单独放一张表，而不是写进每个适配器：语言和限流属于运营策略，
+不是抓取逻辑。调整限流不应该改适配器代码。
+
+daily_limit = 0 表示不限。回填历史（backfill）走 ingest_items，不受此限。
+当前策略：中文源 30 条/天，英文源 10 条/天（arXiv 20），HN 20。
+目的是压低单一英文聚合源占比，让中文与工科来源有稳定输入。
+"""
+
+SOURCE_META: dict[str, dict[str, object]] = {
+    "arxiv": {"lang": "en", "daily_limit": 20},
+    "constructiondive": {"lang": "en", "daily_limit": 10},
+    "hackernews": {"lang": "en", "daily_limit": 20},
+    "ieee-spectrum": {"lang": "en", "daily_limit": 10},
+    "insideevs": {"lang": "en", "daily_limit": 10},
+    "ithome": {"lang": "zh", "daily_limit": 30},
+    "leiphone": {"lang": "zh", "daily_limit": 30},
+    "mit-ai": {"lang": "en", "daily_limit": 10},
+    "mit-biological": {"lang": "en", "daily_limit": 10},
+    "mit-chemical": {"lang": "en", "daily_limit": 10},
+    "mit-engineering": {"lang": "en", "daily_limit": 10},
+    "mit-materials": {"lang": "en", "daily_limit": 10},
+    "mit-mechanical": {"lang": "en", "daily_limit": 10},
+    "openai": {"lang": "en", "daily_limit": 10},
+    "powermag": {"lang": "en", "daily_limit": 10},
+    "qbitai": {"lang": "zh", "daily_limit": 30},
+    "sciencedaily-ai": {"lang": "en", "daily_limit": 10},
+    "spacenews": {"lang": "en", "daily_limit": 10},
+    "techcrunch": {"lang": "en", "daily_limit": 10},
+    "theverge": {"lang": "en", "daily_limit": 10},
+    "tmtpost": {"lang": "zh", "daily_limit": 30},
+}

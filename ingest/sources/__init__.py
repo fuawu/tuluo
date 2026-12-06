@@ -2,7 +2,7 @@
 
 加一个新来源 = 在本目录新建一个模块，实现 SLUG/DISPLAY_NAME/KIND/
 HOMEPAGE/FEED_URL/WEIGHT 和 fetch()，然后在 ADAPTERS 里加一行。
-别的代码一行都不用动——这就是留给「以后接入更多信息种类」的扩展点。
+语言与每日上限集中在 meta.py，运营策略不写进抓取逻辑。
 """
 
 from . import (
@@ -11,6 +11,8 @@ from . import (
     hackernews,
     ieee,
     insideevs,
+    ithome,
+    leiphone,
     mit_ai,
     mit_biological,
     mit_chemical,
@@ -24,8 +26,10 @@ from . import (
     spacenews,
     techcrunch,
     theverge,
+    tmtpost,
 )
 from .base import RawItem
+from .meta import SOURCE_META
 
 ADAPTERS = {
     arxiv.SLUG: arxiv,
@@ -33,6 +37,8 @@ ADAPTERS = {
     hackernews.SLUG: hackernews,
     ieee.SLUG: ieee,
     insideevs.SLUG: insideevs,
+    ithome.SLUG: ithome,
+    leiphone.SLUG: leiphone,
     mit_ai.SLUG: mit_ai,
     mit_biological.SLUG: mit_biological,
     mit_chemical.SLUG: mit_chemical,
@@ -46,6 +52,7 @@ ADAPTERS = {
     spacenews.SLUG: spacenews,
     techcrunch.SLUG: techcrunch,
     theverge.SLUG: theverge,
+    tmtpost.SLUG: tmtpost,
 }
 
-__all__ = ["ADAPTERS", "RawItem"]
+__all__ = ["ADAPTERS", "RawItem", "SOURCE_META"]
