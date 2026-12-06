@@ -1,0 +1,60 @@
+# 复制到 Proxy 的 conf-tuluo/ 前，把 CHANGE_ME 换成三节点上 ss 用户的密码。
+databaseName: tuluo_shard
+
+dataSources:
+  ds_0:
+    url: jdbc:mysql://127.0.0.1:3306/tuluo_shard0?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&rewriteBatchedStatements=true
+    username: ss
+    password: CHANGE_ME
+    connectionTimeoutMilliseconds: 30000
+    idleTimeoutMilliseconds: 60000
+    maxLifetimeMilliseconds: 1800000
+    maxPoolSize: 20
+    minPoolSize: 1
+  ds_1:
+    url: jdbc:mysql://127.0.0.1:3307/tuluo_shard1?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&rewriteBatchedStatements=true
+    username: ss
+    password: CHANGE_ME
+    connectionTimeoutMilliseconds: 30000
+    idleTimeoutMilliseconds: 60000
+    maxLifetimeMilliseconds: 1800000
+    maxPoolSize: 20
+    minPoolSize: 1
+  ds_2:
+    url: jdbc:mysql://127.0.0.1:3308/tuluo_shard2?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&rewriteBatchedStatements=true
+    username: ss
+    password: CHANGE_ME
+    connectionTimeoutMilliseconds: 30000
+    idleTimeoutMilliseconds: 60000
+    maxLifetimeMilliseconds: 1800000
+    maxPoolSize: 20
+    minPoolSize: 1
+
+rules:
+- !SHARDING
+  tables:
+    events:
+      actualDataNodes: ds_${0..2}.events
+    event_topics:
+      actualDataNodes: ds_${0..2}.event_topics
+      databaseStrategy:
+        standard:
+          shardingColumn: event_id
+          shardingAlgorithmName: event_hash
+  bindingTables:
+    - events,event_topics
+  defaultDatabaseStrategy:
+    standard:
+      shardingColumn: id
+      shardingAlgorithmName: id_hash
+  defaultTableStrategy:
+    none:
+  shardingAlgorithms:
+    id_hash:
+      type: INLINE
+      props:
+        algorithm-expression: "ds_${id % 3}"
+    event_hash:
+      type: INLINE
+      props:
+        algorithm-expression: "ds_${event_id % 3}"

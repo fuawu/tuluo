@@ -197,6 +197,12 @@ uv run python manage.py backfill --days 30 --source techcrunch --per-day 100
 
 v1 的 0 不是数据没价值，是规则只认"24 小时后新来源"这一种证据；很多事件在首发当天就被两家媒体报道，v1 在候选阶段又只认"发布/上线"类标题，于是漏掉。v2 把"7 天内两个独立来源"作为第二种证据，但仍要求标题有结构性变化词，避免八卦和日常更新混进来。代价是研究/产品小更新会被漏掉，时间线宁缺毋滥。详见 ADR 0010。
 
+## 分库分表实验（第 9–10 周）
+
+2026-12-06 用 1000 万条合成事件（外加 2000 万条 event_topics）比较单机 MySQL 与 ShardingSphere Proxy 三片，单机和三个分片各存一份完整数据。**结论是现在不需要分片**：按 event_id 哈希三片行数为 3,333,333 / 3,333,334 / 3,333,333，分布很均匀；但点查、时间线首页和游标分页慢 4–5 倍，深 OFFSET 慢 34 倍，200 条一批的写入从 4,446.7 降到 833.4 events/s（慢 5.3 倍）。
+
+topic JOIN 和全表聚合反而因三片并行快 1.5–2.2 倍，但这是并行扫描的收益，不是 JOIN 变简单；应用层两步查仍比 SQL JOIN 快两个数量级。按来源分片会让 80% 数据落到一片，已否定。将来真要分片，保留 event_id 哈希、游标分页、禁止深 OFFSET、列表查询用应用层拼装。完整数字、三问答案和复现命令见 [ADR 0012](docs/adr/0012-sharding-experiment.md)。
+
 ## 个性化：先规则，后模型
 
 首页登录后有四个栏目，全部由 `core/recommend.py` 算：
@@ -336,6 +342,7 @@ tuluo/
 - docs/adr/0009-cross-language-bridge.md —— 全量换 E5 为什么失败，以及只合 2 组的保守跨语言桥
 - docs/adr/0010-milestone-corroboration.md —— 时间线从 0 到 6：多源印证作为第二种确认证据
 - docs/adr/0011-scheduled-fetch.md —— 定时抓取、按类型间隔、失败重试与来源健康告警
+- docs/adr/0012-sharding-experiment.md —— 1000 万条合成事件的单机 vs 分片实验
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 

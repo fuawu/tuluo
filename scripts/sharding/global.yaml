@@ -1,0 +1,23 @@
+mode:
+  type: Standalone
+  repository:
+    type: Memory
+
+authority:
+  users:
+    - user: root@%
+      password: root
+      admin: true
+  privilege:
+    type: ALL_PERMITTED
+
+transaction:
+  defaultType: XA
+  providerType: Atomikos
+
+props:
+  max-connections-size-per-query: 1
+  sql-show: false
+  proxy-default-port: 3309
+  proxy-frontend-max-connections: 128
+  proxy-frontend-ssl-enabled: false
