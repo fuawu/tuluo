@@ -355,6 +355,7 @@ tuluo/
 - docs/adr/0012-sharding-experiment.md —— 1000 万条合成事件的单机 vs 分片实验
 - docs/adr/0013-publisher-domain-and-community.md —— 原发域名与社区帖：来源数不再等于渠道数
 - docs/adr/0014-skipped-recycle-and-member-titles.md —— 831 篇回收池与成员标题只补 domain
+- docs/adr/0015-event-granularity.md —— 同一事件=同一新闻由头；直接后果 72 小时内可并入，人物特写/评论不算
 - docs/contract.md —— 接口契约
 - AGENTS.md —— 给 AI 编程助手的硬规则（很重要，见下）
 
