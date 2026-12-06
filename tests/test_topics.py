@@ -151,3 +151,27 @@ def test_release_negatives_cover_press_and_unreleased():
     assert "product" not in topics_for_text(
         "AI records released show air quality aftermath of 9/11 attacks"
     )
+
+
+def test_professional_media_channels_supply_a_domain():
+    """行业频道是专业证据，标题里不出现专业名也能归类。"""
+    assert topics_for_event(
+        "RWE Breaks Ground on 800-MW Gas Turbine Plant",
+        source_slugs=["powermag"],
+    ) == {"electrical"}
+    assert topics_for_event(
+        "Tesla Will Sell 'A Few' Cybercabs",
+        source_slugs=["insideevs"],
+    ) == {"vehicle", "tesla"}
+    assert topics_for_event(
+        "Jacobs appoints new chief operating officer",
+        source_slugs=["constructiondive"],
+    ) == {"civil"}
+    assert topics_for_event(
+        "Cimarron Selects AdaCore's SPARK Pro",
+        source_slugs=["spacenews"],
+    ) == {"aerospace"}
+
+
+def test_unknown_channel_is_not_domain_evidence():
+    assert topics_for_event("Arianna Doss: Prescribing change", source_slugs=["nope"]) == set()

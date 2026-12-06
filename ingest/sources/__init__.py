@@ -7,8 +7,10 @@ HOMEPAGE/FEED_URL/WEIGHT 和 fetch()，然后在 ADAPTERS 里加一行。
 
 from . import (
     arxiv,
+    constructiondive,
     hackernews,
     ieee,
+    insideevs,
     mit_ai,
     mit_biological,
     mit_chemical,
@@ -16,8 +18,10 @@ from . import (
     mit_materials,
     mit_mechanical,
     openai,
+    powermag,
     qbitai,
     sciencedaily,
+    spacenews,
     techcrunch,
     theverge,
 )
@@ -25,8 +29,10 @@ from .base import RawItem
 
 ADAPTERS = {
     arxiv.SLUG: arxiv,
+    constructiondive.SLUG: constructiondive,
     hackernews.SLUG: hackernews,
     ieee.SLUG: ieee,
+    insideevs.SLUG: insideevs,
     mit_ai.SLUG: mit_ai,
     mit_biological.SLUG: mit_biological,
     mit_chemical.SLUG: mit_chemical,
@@ -34,8 +40,10 @@ ADAPTERS = {
     mit_materials.SLUG: mit_materials,
     mit_mechanical.SLUG: mit_mechanical,
     openai.SLUG: openai,
+    powermag.SLUG: powermag,
     qbitai.SLUG: qbitai,
     sciencedaily.SLUG: sciencedaily,
+    spacenews.SLUG: spacenews,
     techcrunch.SLUG: techcrunch,
     theverge.SLUG: theverge,
 }

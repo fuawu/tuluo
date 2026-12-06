@@ -380,7 +380,6 @@ TOPICS: tuple[TopicRule, ...] = (
             "探月",
             "火星探测",
             "航空发动机",
-            "燃气轮机",
             "aerospace",
             "aviation",
             "spacecraft",
@@ -390,7 +389,6 @@ TOPICS: tuple[TopicRule, ...] = (
             "lunar",
             "mars exploration",
             "jet engine",
-            "gas turbine",
         ),
     ),
     TopicRule(
@@ -875,10 +873,16 @@ LEGACY_TOPIC_MAP: dict[str, str] = {
 # 频道本身就是专业证据：MIT 机械工程频道发布的文章，即使标题没写“机械”，
 # 也属于机械工程。只给专业频道加，不给综合科技媒体加，避免把“AI”盖到一切。
 SOURCE_DOMAINS: dict[str, tuple[str, ...]] = {
+    # MIT 的学科频道：标题不写专业名也算证据。
     "mit-biological": ("biomedical",),
     "mit-chemical": ("chemical",),
     "mit-materials": ("materials",),
     "mit-mechanical": ("mechanical",),
+    # 行业媒体频道：只接整站只覆盖一个工科方向的源，避免综合媒体被当成专业。
+    "constructiondive": ("civil",),
+    "insideevs": ("vehicle",),
+    "powermag": ("electrical",),
+    "spacenews": ("aerospace",),
 }
 
 _ASCII_RE = re.compile(r"[a-z0-9][a-z0-9 \-]*")
