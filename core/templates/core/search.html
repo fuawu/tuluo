@@ -11,11 +11,12 @@
 </form>
 
 {% if query %}
-  <p class="lead">“{{ query }}” 共 {{ total }} 条{% if total > shown %}，只显示最近 {{ shown }} 条{% endif %}。目前只搜事件标题和摘要，不搜文章正文。</p>
+  <p class="lead">“{{ query }}” 共 {{ total }} 条{% if page_obj and page_obj.paginator.num_pages > 1 %}，第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，每页 {{ page_size }} 条{% endif %}。目前只搜事件标题和摘要，不搜文章正文。</p>
   {% if results %}
     <ol class="briefing-list">
-      {% for e in results %}{% include "core/_brief_event.html" with e=e rank=forloop.counter %}{% endfor %}
+      {% for e in results %}{% include "core/_brief_event.html" with e=e rank=forloop.counter|add:rank_start %}{% endfor %}
     </ol>
+    {% include "core/_pager.html" with page_obj=page_obj page_range=page_range query=query %}
   {% else %}
     <p class="empty">没有找到。搜索引擎不是万能的——换个更短的关键词试试。</p>
   {% endif %}

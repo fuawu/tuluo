@@ -205,3 +205,7 @@ java -classpath '..;../lib/*;../ext-lib/*' \
 ```
 
 结果 JSON 写在 local/sharding/results.json（local/ 已被 gitignore）。README 的“分库分表实验”一节只放摘要，完整数字以本文件和 JSON 为准。
+
+## 当前实现例外（2026-12-07）
+
+搜索页现在用 Django Paginator 做页码分页：每页 20 条，URL 带 `page`，底层是 OFFSET。当前业务库约 2.3k 个事件、页码深度很小，这是为了能直接跳页的产品选择；它不改变本 ADR 的结论：分片后深 OFFSET 会放大代价，搜索列表在分片前要改成 `first_seen_at + id` 的游标分页。

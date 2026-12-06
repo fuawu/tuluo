@@ -33,8 +33,11 @@ HOME_LIMIT = 20
 # Python 里做，不把 OFFSET 推到数据库。
 HOME_RECOMMEND_PAGE_SIZE = 12
 
-# 搜索和收藏列表一次最多返回多少条。没有游标分页，超出的部分靠用户加更具体的关键词。
+# 收藏列表一次最多返回多少条。
 LIST_LIMIT = 50
+# 搜索结果用页码分页，每页 20 条。当前事件量小，页码深度浅；将来分片时
+# 按 ADR 0012 改成 first_seen_at + id 的游标分页。
+SEARCH_PAGE_SIZE = 20
 
 # 今日简报：过去 24 小时、最多列 10 条，其中前 3 条作为重点解读。
 BRIEFING_HOURS = 24
@@ -290,6 +293,9 @@ def search(request):
     query = request.GET.get("q", "").strip()[:100]
     results = []
     total = 0
+    page_obj = None
+    page_range = []
+    rank_start = 0
     if query:
         matches = _with_event_cards(
             _with_counts(
@@ -297,13 +303,32 @@ def search(request):
                     Q(title__icontains=query) | Q(summary__icontains=query)
                 )
             )
-        ).order_by("-first_seen_at")
+        ).order_by("-first_seen_at", "-id")
         total = matches.count()
-        results = list(matches[:LIST_LIMIT])
+        paginator = Paginator(matches, SEARCH_PAGE_SIZE)
+        page_obj = paginator.get_page(request.GET.get("page"))
+        results = list(page_obj.object_list)
+        rank_start = page_obj.start_index() - 1 if results else 0
+        if paginator.num_pages > 1:
+            page_range = [
+                {"number": number, "ellipsis": number == Paginator.ELLIPSIS}
+                for number in paginator.get_elided_page_range(
+                    page_obj.number, on_each_side=1, on_ends=1
+                )
+            ]
     return render(
         request,
         "core/search.html",
-        {"query": query, "results": results, "total": total, "shown": len(results)},
+        {
+            "query": query,
+            "results": results,
+            "total": total,
+            "shown": len(results),
+            "page_obj": page_obj,
+            "page_range": page_range,
+            "rank_start": rank_start,
+            "page_size": SEARCH_PAGE_SIZE,
+        },
     )
 
 

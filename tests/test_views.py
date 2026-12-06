@@ -130,3 +130,31 @@ def test_home_paginates_brief_cards(client, category):
     assert "推荐事件 13" in body
     assert "推荐事件 14" in body
     assert "推荐事件 01" not in body
+
+
+@pytest.mark.django_db
+def test_search_paginates_and_keeps_query(client, category):
+    for minutes in range(1, 26):
+        Event.objects.create(
+            title=f"分页测试 {minutes:02d}",
+            category=category,
+            first_seen_at=timezone.now() - timedelta(minutes=minutes),
+        )
+    url = reverse("core:search")
+
+    first = client.get(url, {"q": "分页测试"})
+    body = first.content.decode()
+    assert first.status_code == 200
+    assert "共 25 条" in body
+    assert "第 1 / 2 页" in body
+    assert "分页测试 01" in body
+    assert "分页测试 21" not in body
+    assert "q=%E5%88%86%E9%A1%B5%E6%B5%8B%E8%AF%95&amp;page=2" in body
+
+    second = client.get(url, {"q": "分页测试", "page": 2})
+    body = second.content.decode()
+    assert second.status_code == 200
+    assert "第 2 / 2 页" in body
+    assert "分页测试 21" in body
+    assert "分页测试 25" in body
+    assert "分页测试 01" not in body

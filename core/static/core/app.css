@@ -573,6 +573,15 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 13p
   text-decoration: none;
 }
 .pager a:hover { border-color: var(--accent); }
+.pager-current {
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.pager-ellipsis { color: var(--muted); }
 .pager-disabled {
   padding: 6px 12px;
   border: 1px solid var(--line);
@@ -597,5 +606,6 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 13p
   .home-side .briefing-list { gap: 10px; }
   .pager { gap: 8px; }
   .pager a,
+  .pager-current,
   .pager-disabled { padding: 5px 10px; }
 }

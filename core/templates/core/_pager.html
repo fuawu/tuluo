@@ -1,13 +1,25 @@
 {% if page_obj.has_other_pages %}
-<nav class="pager" aria-label="推荐分页">
+<nav class="pager" aria-label="分页">
   {% if page_obj.has_previous %}
-    <a href="?page={{ page_obj.previous_page_number }}">← 上一页</a>
+    <a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">← 上一页</a>
   {% else %}
     <span class="pager-disabled">← 上一页</span>
   {% endif %}
-  <span class="pager-status">第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span>
+  {% if page_range %}
+    {% for p in page_range %}
+      {% if p.number == page_obj.number %}
+        <span class="pager-current" aria-current="page">{{ p.number }}</span>
+      {% elif p.ellipsis %}
+        <span class="pager-ellipsis">…</span>
+      {% else %}
+        <a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ p.number }}">{{ p.number }}</a>
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    <span class="pager-status">第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span>
+  {% endif %}
   {% if page_obj.has_next %}
-    <a href="?page={{ page_obj.next_page_number }}">下一页 →</a>
+    <a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}">下一页 →</a>
   {% else %}
     <span class="pager-disabled">下一页 →</span>
   {% endif %}

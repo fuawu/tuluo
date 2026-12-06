@@ -276,7 +276,7 @@ uv run python manage.py classify_topics
 
 三个轻量功能，都不引入新依赖：
 
-- **搜索** `/search/?q=...`：只搜事件标题和摘要，不搜文章正文。中文按子串匹配，英文在 MySQL 的 `utf8mb4_unicode_ci` 下不区分大小写。一次最多返回 50 条，超了**不会自动翻页**，请换更具体的关键词。没有上全文索引：当前数据量 `icontains` 够用，等真慢了再换 MySQL FULLTEXT 或 Elasticsearch，那是第 9 周以后的事。
+- **搜索** `/search/?q=...`：只搜事件标题和摘要，不搜文章正文。中文按子串匹配，英文在 MySQL 的 `utf8mb4_unicode_ci` 下不区分大小写。每页 20 条，底部有页码，可以直接跳页。页码底层是 OFFSET；当前约 2.3k 个事件、页码深度很小，所以先以能跳页的体验为主。将来分片时按 ADR 0012 改成 `first_seen_at + id` 的游标分页。没有上全文索引：当前数据量 `icontains` 够用，等真慢了再换 MySQL FULLTEXT 或 Elasticsearch，那是第 9 周以后的事。
 - **收藏**：登录后事件详情页有「收藏 / 取消收藏」按钮，`/me/bookmarks/` 看自己的列表。`Bookmark(user, event)` 有唯一约束，`created_at` 记录收藏时间。它和 `EventView` 分开：浏览是隐式信号（用来推断兴趣），收藏是用户的显式动作。只接受 POST；`next` 参数做同源校验，防止被人拿去做开放重定向。
 - **时间线筛选**：`/timeline/?topic=ai`；专业筛选条正常显示。它只列「有已确认里程碑」的主题，不会给你一个点进去永远是空的标签。过滤在数据库里做，不把全部里程碑取回 Python 再筛。
 
