@@ -89,12 +89,16 @@ class Command(BaseCommand):
         )
         for event in events:
             event_count += 1
+            articles = list(event.articles.all())
             source_slugs = {
-                article.source.slug
-                for article in event.articles.all()
-                if article.source_id
+                article.source.slug for article in articles if article.source_id
             }
-            hits = topics_for_event(event.title, event.summary, source_slugs)
+            extra_titles = [
+                article.title for article in articles if article.title != event.title
+            ]
+            hits = topics_for_event(
+                event.title, event.summary, source_slugs, extra_titles
+            )
             if hits:
                 tagged_events += 1
             for slug in hits:

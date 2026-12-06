@@ -17,7 +17,7 @@ def test_run_scheduler_once_delegates_to_due_fetch_news(monkeypatch):
     out = StringIO()
     call_command("run_scheduler", once=True, source="fake", limit=1, stdout=out)
 
-    assert len(calls) == 1
+    assert [name for name, _ in calls] == ["fetch_news", "mark_milestones"]
     name, kwargs = calls[0]
     assert name == "fetch_news"
     assert kwargs["source"] == "fake"

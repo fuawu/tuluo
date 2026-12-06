@@ -25,6 +25,7 @@
 4. **每日额度用尽时记 `capped`**：`ingest()` 在 `_daily_remaining(source) <= 0` 时写 `last_status="capped"` 并直接返回，不再发网络请求。`capped` 是当天的正常状态，不是故障；第二天额度恢复后会被重新抓取。
 5. **没有新文章就不重算**：`fetch_news` 记录本轮新增数；如果新增为 0，且没有 `event__isnull=True, cluster_skip=False` 的待聚类文章，就跳过 `cluster_articles` 和 `classify_topics`。这避免调度器每 30 分钟对 2275 个事件做一次全量标签重算。
 6. **来源报告补结构视图**：`source_report` 增加抓取间隔列、按 kind 汇总、健康状态（ok / failed / capped / never）和三条告警：单源占比 >50%、中文占比 <10%、存在失败或从未抓取的源。
+7. **每轮抓取后复核时间线**：`run_scheduler` 在 `fetch_news` 成功后调用 `mark_milestones`。这样满 7 天的候选不需要人再手动跑命令，下一次 30 分钟检查就会确认或降级；`fetch_news` 内部因无新文章跳过聚类时，这一步仍然执行。
 
 ## 后果
 
@@ -37,10 +38,10 @@
 
 ## 验证
 
-- `tests/test_ingest.py` 覆盖按 kind 的默认间隔、SOURCE_META 覆盖、成功源等待完整间隔、失败源 15 分钟重试、`capped` 状态，以及 `fetch_news --due` 的跳过与抓取；`tests/test_scheduler.py` 覆盖 `--once` 是否把参数正确交给 `fetch_news`。
+- `tests/test_ingest.py` 覆盖按 kind 的默认间隔、SOURCE_META 覆盖、成功源等待完整间隔、失败源 15 分钟重试、`capped` 状态，以及 `fetch_news --due` 的跳过与抓取；`tests/test_scheduler.py` 覆盖 `--once` 是否把参数正确交给 `fetch_news`，以及抓取成功后是否继续调用 `mark_milestones`。
 - 同一组测试在 SQLite 和 MySQL 8.4（3310 端口）上通过；全量 `ruff`、`manage.py check`、`makemigrations --check` 通过。
 - 真实单源验证：`run_scheduler --once --source sciencedaily-robotics --limit 2` 返回“新增 0 条，已存在 2 条”，随后因无新文章跳过聚类和标签重算；再跑同一命令输出“未到抓取时间，跳过”。SQLite 与 MySQL 各验证一次。
-- 当前 `source_report`：45 个来源按类型为 aggregator 5 / media 22 / official 18，健康状态 ok 27 / failed 0 / capped 0 / never 18；告警为 HN 渠道占全部文章 74.9%、新闻 69.3%，中文新闻 7.4%，18 个源没有增量抓取记录。
+- 当前 `source_report`：45 个来源按类型为 aggregator 5 / media 22 / official 18，健康状态 ok 14 / failed 0 / capped 31 / never 0；告警为 HN 渠道占新闻 68.0%、中文新闻 9.1%，没有失败或从未抓取的源。
 
 ## 复现
 

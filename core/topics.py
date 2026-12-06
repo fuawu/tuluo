@@ -928,15 +928,18 @@ def topics_for_text(text: str) -> set[str]:
 
 
 def topics_for_event(
-    title: str, summary: str = "", source_slugs: Iterable[str] = ()
+    title: str,
+    summary: str = "",
+    source_slugs: Iterable[str] = (),
+    extra_titles: Iterable[str] = (),
 ) -> set[str]:
     """给一个事件打标签。
 
-    专业证据可以来自三处：标题、摘要、来源频道。标题通常很短，例如
-    “Strange new materials…”，摘要里才出现 materials science；MIT 机械
-    工程频道的文章，标题可能完全不提“机械”，但频道本身就是证据。
-    内容类型、地区、组织仍然只看标题，避免摘要里的“发布/美国”把事件
-    类型带偏。
+    专业证据可以来自四处：事件标题、摘要、来源频道，以及同一事件里其他
+    文章的标题。事件标题只是先入库的那篇，未必最能代表主题；一条 HN 帖子
+    的标题可能只写产品名，成员标题里才出现 AI/芯片/机器人。
+    内容类型、地区、组织仍然只看事件标题，避免成员标题里的“发布/美国”
+    把事件类型带偏。
     """
     by_kind = _rules_by_kind(_normalize(title))
     domain_rules = list(by_kind.get(DOMAIN, []))
@@ -944,6 +947,14 @@ def topics_for_event(
 
     if summary:
         for rule in _rules_by_kind(_normalize(summary)).get(DOMAIN, []):
+            if rule.slug not in seen:
+                domain_rules.append(rule)
+                seen.add(rule.slug)
+
+    for extra_title in extra_titles:
+        if not extra_title:
+            continue
+        for rule in _rules_by_kind(_normalize(extra_title)).get(DOMAIN, []):
             if rule.slug not in seen:
                 domain_rules.append(rule)
                 seen.add(rule.slug)

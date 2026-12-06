@@ -50,6 +50,15 @@ def test_source_channel_is_domain_evidence():
     assert topics_for_event("Arianna Doss: Prescribing change") == set()
 
 
+def test_member_titles_supply_domain_but_not_event_type():
+    """事件标题太泛时，成员标题可以补专业证据，但不能补事件类型。"""
+    hits = topics_for_event(
+        "AitherOS Stack and Mesh",
+        extra_titles=["OpenAI ships GPT-5 with new agent tools"],
+    )
+    assert hits == {"ai"}
+
+
 def test_source_channel_does_not_add_event_type_from_summary():
     hits = topics_for_event(
         "Arianna Doss: Prescribing change",

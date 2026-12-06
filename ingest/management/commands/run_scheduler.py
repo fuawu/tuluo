@@ -50,6 +50,8 @@ class Command(BaseCommand):
                 due=True,
                 stdout=self.stdout,
             )
+            # 抓取和聚类之后顺手复核时间线：满 7 天的候选该确认就确认。
+            call_command("mark_milestones", stdout=self.stdout)
         except Exception:
             logger.exception("定时抓取失败")
             return False
