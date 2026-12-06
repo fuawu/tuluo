@@ -49,7 +49,6 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "core.context_processors.site_flags",
             ],
         },
     },
@@ -78,10 +77,6 @@ else:
 # 自定义用户表：主键必须是雪花 ID，且必须第一天就换掉，
 # 因为 Django 换 AUTH_USER_MODEL 之后几乎无法回头。
 AUTH_USER_MODEL = "core.User"
-
-# 标签（专业 / 事件类型 / 地区 / 组织）暂时从界面隐藏。
-# 数据库、后台和兴趣数据都保留；置 1 可恢复兴趣页、事件标签和时间线专业筛选。
-SHOW_TOPICS = os.getenv("SHOW_TOPICS", "0") == "1"
 
 # 登录相关页面的落点。没登录的人点"兴趣"会被带回登录页。
 LOGIN_URL = "/accounts/login/"

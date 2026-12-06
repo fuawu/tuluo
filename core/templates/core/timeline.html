@@ -14,7 +14,6 @@
   {% endfor %}
 </div>
 
-{% if show_topics %}
 <div class="filter-bar">
   <span class="filter-label">专业</span>
   <a class="{% if not current_topic %}active{% endif %}" href="{% url 'core:timeline' %}{% if current_period %}?period={{ current_period }}{% endif %}">全部</a>
@@ -22,7 +21,6 @@
     <a class="{% if current_topic and current_topic.pk == t.pk %}active{% endif %}" href="{% url 'core:timeline' %}?topic={{ t.slug }}{% if current_period %}&period={{ current_period }}{% endif %}">{{ t.name }}</a>
   {% endfor %}
 </div>
-{% endif %}
 
 {% if milestones %}
 <ol class="timeline">
@@ -32,7 +30,7 @@
     <a href="{% url 'core:event_detail' e.pk %}">{{ e.title }}</a>
     <div class="event-meta">
       {% if e.category %}<span class="cat">{{ e.category.name }}</span>{% endif %}
-      {% if show_topics %}{% for t in e.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}{% endif %}
+      {% for t in e.topics.all %}<span class="topic topic-{{ t.kind }}">{{ t.name }}</span>{% endfor %}
       <span>{{ e.article_count }} 篇报道 / {{ e.source_count }} 个来源</span>
     </div>
   </li>

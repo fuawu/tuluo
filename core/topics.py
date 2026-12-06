@@ -6,7 +6,8 @@
     AI（单独一个标签，因为它足够重要）
     机械 / 电气 / 电子信息 / 通信 / 自动化 / 计算机 / 土木 / 化工 /
     材料 / 航空航天 / 能源 / 生物医学 / 环境 / 工业工程 / 机器人 /
-    车辆 / 船舶与海洋 / 矿业 / 安全 / 农业 / 交通运输
+    车辆 / 船舶与海洋 / 矿业
+    （安全 / 农业 / 交通运输暂不纳入：暂无稳定来源，先不做这三个标签）
 
 一个事件仍然可以有多个维度：专业（domain）、内容类型（event）、地区（region）、
 组织（org）。时间不重复做成标签：Event.first_seen_at 已经是字段，界面上按年月
@@ -591,56 +592,8 @@ TOPICS: tuple[TopicRule, ...] = (
             "geological exploration",
         ),
     ),
-    TopicRule(
-        "safety-engineering",
-        "安全工程",
-        DOMAIN,
-        (
-            "安全工程",
-            "安全生产",
-            "职业安全",
-            "风险评估",
-            "应急管理",
-            "safety engineering",
-            "occupational safety",
-            "risk assessment",
-            "emergency management",
-        ),
-    ),
-    TopicRule(
-        "agricultural",
-        "农业工程",
-        DOMAIN,
-        (
-            "农业工程",
-            "智慧农业",
-            "农机",
-            "农业机械",
-            "精准农业",
-            "agricultural engineering",
-            "smart agriculture",
-            "agricultural machinery",
-            "precision agriculture",
-            "agricultural robot",
-        ),
-    ),
-    TopicRule(
-        "transportation",
-        "交通运输工程",
-        DOMAIN,
-        (
-            "交通运输工程",
-            "交通工程",
-            "智能交通",
-            "轨道交通",
-            "道路工程",
-            "transportation engineering",
-            "traffic engineering",
-            "intelligent transportation",
-            "rail transit",
-            "road engineering",
-        ),
-    ),
+    # 安全工程 / 农业工程 / 交通运输工程暂不做：暂无稳定来源，先不进入词表。
+    # 需要恢复时，把对应的 TopicRule 加回这一行之前即可。
     # ---- 内容类型 ----
     TopicRule(
         "research",

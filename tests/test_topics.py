@@ -8,6 +8,7 @@ from core.topics import (
     KIND_LIMITS,
     MAX_TAGS,
     TOPIC_KINDS,
+    TOPIC_NAMES,
     topics_for_event,
     topics_for_text,
 )
@@ -175,3 +176,11 @@ def test_professional_media_channels_supply_a_domain():
 
 def test_unknown_channel_is_not_domain_evidence():
     assert topics_for_event("Arianna Doss: Prescribing change", source_slugs=["nope"]) == set()
+
+
+def test_three_deferred_domains_are_not_in_the_taxonomy():
+    """安全、农业、交通运输暂无稳定来源，先不进词表，也不该被打上标签。"""
+    assert {"safety-engineering", "agricultural", "transportation"}.isdisjoint(TOPIC_NAMES)
+    assert topics_for_text("安全工程") == set()
+    assert topics_for_text("智慧农业") == set()
+    assert topics_for_text("交通运输工程") == set()
